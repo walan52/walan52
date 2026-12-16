@@ -1,0 +1,2627 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>數學手寫算式系統 (多功能繪圖與分數版)</title>
+    
+    <!-- 引入 KaTeX 數學公式渲染庫 (支援分數、帶分數與算式) -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: Arial, sans-serif; max-width: 1400px; margin: 20px auto; padding: 15px; background-color: #f0f2f5; }
+        
+        /* 身份切換區 */
+        .role-switch { text-align: center; margin-bottom: 20px; }
+        .role-btn { padding: 10px 20px; font-size: 16px; border: none; background-color: #e0e0e0; cursor: pointer; border-radius: 5px; margin: 0 5px; }
+        .role-btn.active { background-color: #007bff; color: white; font-weight: bold; }
+
+        /* 區塊隱藏/顯示 */
+        .view-section { display: none; background: white; padding: 25px; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        .view-section.active { display: block; }
+
+        /* 通用卡片與輸入框 */
+        .login-card { max-width: 400px; margin: 40px auto; text-align: center; }
+        .input-group { margin-bottom: 15px; text-align: left; }
+        .input-group label { display: block; margin-bottom: 5px; font-weight: bold; }
+        .input-group input, .input-group textarea, .input-group select { width: 100%; padding: 10px; font-size: 16px; border: 1px solid #ccc; border-radius: 5px; }
+
+        /* 專心上課提示卡片 */
+        .notice-card {
+            background-color: #fff3cd;
+            color: #856404;
+            border: 2px dashed #ffeeba;
+            border-radius: 10px;
+            padding: 50px 20px;
+            text-align: center;
+            font-size: 28px;
+            font-weight: bold;
+            margin: 20px 0;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+
+        /* 題目與答案顯示卡片 */
+        .question-card {
+            background: #e9ecef;
+            border-left: 5px solid #007bff;
+            padding: 15px 20px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            text-align: left;
+        }
+        .question-card h3 { margin-top: 0; color: #333; }
+        .question-img { max-width: 100%; max-height: 300px; border-radius: 5px; margin-top: 10px; display: block; }
+
+        /* 教師端題目控制面板 */
+        .teacher-q-panel {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            padding: 18px;
+            margin-bottom: 25px;
+        }
+        .status-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: bold;
+        }
+        .status-badge.active { background-color: #28a745; color: white; }
+        .status-badge.inactive { background-color: #dc3545; color: white; }
+
+        /* 數學算式預覽框 */
+        .math-preview-box {
+            margin-top: 6px;
+            padding: 10px;
+            background: #ffffff;
+            border: 1px dashed #007bff;
+            border-radius: 5px;
+            font-size: 20px;
+            min-height: 42px;
+            color: #222;
+        }
+
+        /* 前台大畫布區與打字作答區 */
+        .canvas-container { margin-top: 15px; text-align: center; }
+        canvas { border: 2px solid #333; background-color: #fff; border-radius: 8px; touch-action: none; cursor: crosshair; width: 100%; max-width: 1100px; height: auto;
+            -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+        /* iPad：按鈕點擊不延遲、不觸發雙擊縮放 */
+        button, .color-btn, .symbol-btn, select, label.color-picker-wrapper { touch-action: manipulation; }
+        
+        .typing-container {
+            display: none;
+            margin: 15px auto 0 auto;
+            max-width: 1100px;
+            width: 100%;
+            text-align: left;
+            background: #fff;
+            border: 2px solid #333;
+            border-radius: 8px;
+            padding: 16px;
+        }
+        .typing-textarea {
+            width: 100%;
+            min-height: 220px;
+            font-size: 22px;
+            line-height: 1.6;
+            padding: 12px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            resize: vertical;
+            font-family: Arial, sans-serif;
+        }
+        .typing-textarea:focus {
+            outline: none;
+            border-color: #007bff;
+            box-shadow: 0 0 0 3px rgba(0,123,255,0.15);
+        }
+        .typing-math-preview {
+            margin-top: 10px;
+            padding: 12px;
+            background: #f8f9fa;
+            border: 1px dashed #28a745;
+            border-radius: 6px;
+            font-size: 24px;
+            min-height: 60px;
+            white-space: pre-wrap;
+            color: #222;
+        }
+
+        /* 全螢幕模式樣式（滿版延展） */
+        #activeTaskArea.fullscreen-mode {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            max-width: 100vw;
+            max-height: 100vh;
+            margin: 0;
+            background-color: #f0f2f5;
+            z-index: 9999;
+            padding: 10px 16px;
+            display: flex !important;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        #activeTaskArea.fullscreen-mode .question-card {
+            margin-bottom: 6px;
+            padding: 8px 14px;
+            flex-shrink: 0;
+        }
+        #activeTaskArea.fullscreen-mode .question-img {
+            max-height: 110px;
+        }
+        #activeTaskArea.fullscreen-mode .hint-text {
+            display: none;
+        }
+        #activeTaskArea.fullscreen-mode .toolbar {
+            margin-top: 0;
+            padding: 6px 10px;
+            gap: 10px;
+            flex-shrink: 0;
+        }
+        #activeTaskArea.fullscreen-mode .canvas-container {
+            flex: 1;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: stretch;
+            justify-content: center;
+            margin-top: 6px;
+            min-height: 0;
+        }
+        #activeTaskArea.fullscreen-mode canvas {
+            width: 100% !important;
+            height: 100% !important;
+            max-width: none !important;
+            max-height: none !important;
+            object-fit: fill;
+        }
+        #activeTaskArea.fullscreen-mode .typing-container {
+            flex: 1;
+            max-width: none;
+            margin-top: 6px;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+        #activeTaskArea.fullscreen-mode .typing-textarea {
+            flex: 1;
+            min-height: 120px;
+        }
+        #activeTaskArea.fullscreen-mode .controls {
+            margin-top: 6px;
+            flex-shrink: 0;
+        }
+
+        /* 工具列 (顏色、調色盤、粗細、筆刷、橡皮擦與打字切換) */
+        .toolbar { display: flex; justify-content: center; align-items: center; gap: 12px; margin-top: 15px; flex-wrap: wrap; background: #f8f9fa; padding: 10px; border-radius: 8px; border: 1px solid #e0e0e0; }
+        .tool-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+        .tool-group label { font-weight: bold; font-size: 14px; }
+        
+        /* 8種筆刷選擇器 */
+        .brush-select {
+            padding: 6px 10px;
+            font-size: 14px;
+            font-weight: bold;
+            border: 1px solid #007bff;
+            border-radius: 5px;
+            background-color: #fff;
+            color: #333;
+            cursor: pointer;
+        }
+        .brush-desc-tip {
+            font-size: 12px;
+            color: #555;
+            background: #e9ecef;
+            padding: 4px 8px;
+            border-radius: 4px;
+        }
+
+        /* 粗細滑桿與預覽點 */
+        .size-slider { width: 85px; cursor: pointer; accent-color: #007bff; }
+        .size-preview-box { width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; background: #fff; border: 1px solid #ccc; border-radius: 50%; }
+        .size-preview-dot { background-color: #000; border-radius: 50%; transition: all 0.1s; }
+
+        /* 顏色按鈕 */
+        .color-btn { width: 28px; height: 28px; border-radius: 50%; border: 2px solid #ccc; cursor: pointer; transition: transform 0.1s, border-color 0.2s; }
+        .color-btn:hover { transform: scale(1.1); }
+        .color-btn.active { border-color: #333; transform: scale(1.15); box-shadow: 0 0 5px rgba(0,0,0,0.3); }
+
+        /* 調色盤按鈕樣式 */
+        .color-picker-wrapper {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            background: #fff;
+            padding: 2px 8px;
+            border-radius: 20px;
+            border: 2px solid #ccc;
+            cursor: pointer;
+            transition: transform 0.1s, border-color 0.2s;
+            font-size: 13px;
+        }
+        .color-picker-wrapper:hover { transform: scale(1.05); }
+        .color-picker-wrapper.active { border-color: #333; box-shadow: 0 0 5px rgba(0,0,0,0.3); }
+        .color-picker-wrapper input[type="color"] {
+            -webkit-appearance: none;
+            border: none;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            padding: 0;
+            cursor: pointer;
+            background: none;
+        }
+        .color-picker-wrapper input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+        .color-picker-wrapper input[type="color"]::-webkit-color-swatch { border: 1px solid #ddd; border-radius: 50%; }
+
+        /* 工具按鈕 (畫筆/橡皮擦/打字/全螢幕/清除/提交) */
+        button.action-btn { padding: 10px 20px; font-size: 15px; cursor: pointer; border-radius: 5px; border: 1px solid #ccc; background-color: #fff; font-weight: bold; transition: all 0.2s; }
+        button.action-btn:hover { background-color: #f0f0f0; }
+        button.tool-mode { padding: 7px 12px; font-size: 14px; }
+        button.tool-mode.active { background-color: #007bff; color: white; border-color: #007bff; }
+
+        /* 運算符號按鈕 (加、減、乘、除、等於、大於、小於) */
+        .symbol-bar { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+        button.symbol-btn {
+            width: 38px; height: 38px; padding: 0;
+            font-size: 22px; font-weight: bold; line-height: 1;
+            border: 1px solid #6c757d; border-radius: 6px;
+            background: #fff; color: #333; cursor: pointer;
+            transition: all 0.15s;
+        }
+        button.symbol-btn:hover { background: #e7f1ff; border-color: #007bff; }
+        button.symbol-btn:active { transform: scale(0.94); }
+        button.symbol-btn.active { background: #007bff; color: #fff; border-color: #007bff; box-shadow: 0 0 5px rgba(0,123,255,0.5); }
+        .stamp-hint { font-size: 12px; color: #0056b3; background: #e7f1ff; padding: 3px 8px; border-radius: 4px; display: none; }
+        .teacher-symbol-bar { margin-bottom: 6px; }
+        .teacher-symbol-bar button.symbol-btn { width: 34px; height: 34px; font-size: 19px; }
+        
+        .controls { margin-top: 15px; display: flex; justify-content: center; gap: 10px; }
+        .btn-submit { background-color: #28a745 !important; color: white; border: none !important; }
+        .btn-clear { background-color: #dc3545 !important; color: white; border: none !important; }
+        .btn-logout { background-color: #6c757d !important; color: white; border: none !important; }
+        .btn-fullscreen { background-color: #17a2b8 !important; color: white; border: none !important; }
+        .btn-export { background-color: #20c997 !important; color: white; border: none !important; }
+        .btn-timer-start { background-color: #fd7e14 !important; color: white; border: none !important; }
+        .btn-timer-start:hover { background-color: #e86b05 !important; }
+
+        /* 後台學生卡片看板 - 固定一排顯示五個 */
+        .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-top: 15px; }
+        @media (max-width: 1200px) {
+            .grid { grid-template-columns: repeat(3, 1fr); }
+        }
+        @media (max-width: 768px) {
+            .grid { grid-template-columns: repeat(1, 1fr); }
+        }
+
+        .card { background: #fff; border: 1px solid #e0e0e0; padding: 10px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); display: flex; flex-direction: column; justify-content: space-between; position: relative; transition: opacity 0.2s; }
+        .card.hidden-student-card { opacity: 0.6; background-color: #f8f9fa; border: 1px dashed #adb5bd; }
+        .card-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #eee; padding-bottom: 6px; font-size: 15px; padding-right: 44px; }
+        .card-body { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
+        
+        /* 卡片右上角操作按鈕 (隱藏 / 刪除個別學生) */
+        .card-actions { position: absolute; top: 6px; right: 6px; display: flex; align-items: center; gap: 4px; }
+        .btn-card-action { background: none; border: none; color: #aaa; font-weight: bold; cursor: pointer; font-size: 14px; padding: 0 3px; line-height: 1; }
+        .btn-hide-student:hover { color: #007bff; }
+        .btn-delete-student:hover { color: #dc3545; }
+
+        .thumbnail { width: 100px; height: 75px; border: 1px solid #ccc; object-fit: contain; background: #fafafa; cursor: pointer; border-radius: 4px; transition: transform 0.2s; }
+        .thumbnail:hover { transform: scale(1.05); border-color: #007bff; }
+
+        .score-control { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+        .score-control .score-display { font-size: 18px; font-weight: bold; color: #007bff; }
+        .btn-score { width: 28px; height: 28px; font-size: 14px; cursor: pointer; border: 1px solid #007bff; background: #fff; color: #007bff; border-radius: 50%; line-height: 1; }
+        .btn-score:hover { background: #007bff; color: white; }
+
+        /* 燈箱與對話框 Modal */
+        .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.7); justify-content: center; align-items: center; }
+        .modal-content { max-width: 90%; max-height: 90%; background: white; padding: 20px; border-radius: 8px; position: relative; }
+        .modal-content img { max-width: 100%; max-height: 80vh; display: block; }
+        .close-modal { color: #888; position: absolute; top: 10px; right: 15px; font-size: 28px; font-weight: bold; cursor: pointer; }
+        .close-modal:hover { color: #000; }
+    </style>
+</head>
+
+
+<body>
+
+    <!-- 身分切換按鈕 -->
+    <div class="role-switch">
+        <button class="role-btn active" id="btnStudent" onclick="switchRole('student')">學生入口</button>
+        <button class="role-btn" id="btnTeacher" onclick="switchRole('teacher')">教師後台</button>
+    </div>
+
+    <!-- ================= 1. 學生端區塊 ================= -->
+    <div id="studentSection" class="view-section active">
+        <!-- 登入卡片 -->
+        <div id="loginCard" class="login-card">
+            <h2>學生登入</h2>
+            <div class="input-group">
+                <label>座號</label>
+                <input type="text" id="loginSeatNo" placeholder="請輸入座號 (例: 01)">
+            </div>
+            <div class="input-group">
+                <label>姓名 / 暱稱</label>
+                <input type="text" id="loginName" placeholder="請輸入姓名 (例: 王小明)">
+            </div>
+            <button class="action-btn btn-submit" style="width: 100%;" id="loginBtn" onclick="studentLogin()">進入系統</button>
+        </div>
+
+        <!-- 學生作答主要區域 -->
+        <div id="canvasArea" style="display: none;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;">
+                <h2>
+                    歡迎，<span id="displayStudentInfo"></span> 號！
+                    <span style="margin-left: 15px; color: #28a745; font-size: 20px;">🏆 目前得分：<span id="displayStudentScore">0</span> 分</span>
+                </h2>
+                <button class="action-btn btn-logout" onclick="studentLogout()">登出</button>
+            </div>
+
+            <!-- 未派送、停止派送或已提交後顯示 -->
+            <div id="noQuestionNotice" class="notice-card" style="display: none;">
+                😴 專心上課，別打瞌睡
+            </div>
+
+            <!-- 已派送題目且尚未提交時顯示 (學生作答區) -->
+            <div id="activeTaskArea" style="display: none;">
+                <!-- 題目顯示區 -->
+                <div id="questionDisplayCard" class="question-card">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 10px;">
+                        <h3 style="margin: 0; color: #333;">📌 今日題目：</h3>
+                        <!-- 學生端倒數計時顯示卡 -->
+                        <div id="studentTimerBadge" style="display: none; font-size: 18px; font-weight: bold; color: #dc3545; background: #fff3cd; padding: 4px 12px; border-radius: 20px; border: 1px solid #ffeeba;">
+                            ⏳ 剩餘時間：<span id="studentCountdownText">00:00</span>
+                        </div>
+                    </div>
+                    <div id="questionTextDisplay" style="white-space: pre-wrap; font-size: 22px; color: #333;"></div>
+                    <img id="questionImageDisplay" class="question-img" src="" style="display: none;">
+                </div>
+
+                <p class="hint-text" id="taskHintText">請在下方畫布寫出你的數學算式與答案（也可切換「⌨️ 打字輸入」模式）：</p>
+
+                <!-- 工具選擇列 (8種筆刷、橡皮擦、打字輸入、粗細、顏色、調色盤與全螢幕) -->
+                <div class="toolbar">
+                    <div class="tool-group">
+                        <label>模式：</label>
+                        <button class="action-btn tool-mode active" id="btnPen" onclick="setTool('pen')">✏️ 畫筆</button>
+                        <select id="brushTypeSelect" class="brush-select" onchange="selectBrushType(this.value)" title="選擇筆刷種類">
+                            <option value="monoline" selected>🖊️ 單線筆 / 原子筆 (Monoline)</option>
+                            <option value="marker">🖍️ 馬克筆 (Marker)</option>
+                            <option value="highlighter">🖌️ 螢光筆 (Highlighter)</option>
+                            <option value="pencil">✏️ 鉛筆 (Pencil)</option>
+                            <option value="crayon">🖍️ 蠟筆 (Crayon)</option>
+                            <option value="fountain">✒️ 鋼筆 (Fountain Pen)</option>
+                            <option value="watercolor">💧 水彩筆 (Watercolor)</option>
+                            <option value="reed">🎋 蘆葦筆 (Reed Pen)</option>
+                        </select>
+                        <button class="action-btn tool-mode" id="btnEraser" onclick="setTool('eraser')">🧹 橡皮擦</button>
+                        <button class="action-btn tool-mode" id="btnType" onclick="setTool('type')">⌨️ 打字輸入</button>
+                    </div>
+                    <div class="tool-group" id="sizeToolGroup">
+                        <label>粗細：</label>
+                        <input type="range" id="brushSizeSlider" class="size-slider" min="1" max="25" value="3" oninput="changeBrushSize(this.value)">
+                        <div class="size-preview-box" title="筆觸預覽">
+                            <div id="sizePreviewDot" class="size-preview-dot" style="width: 4px; height: 4px;"></div>
+                        </div>
+                        <span id="brushSizeText" style="font-size: 13px; font-weight: bold; min-width: 34px;">3px</span>
+                    </div>
+                    <div class="tool-group">
+                        <label>顏色：</label>
+                        <div class="color-btn active" style="background-color: #000000;" onclick="selectColor('#000000', this)" title="黑色"></div>
+                        <div class="color-btn" style="background-color: #d9534f;" onclick="selectColor('#d9534f', this)" title="紅色"></div>
+                        <div class="color-btn" style="background-color: #0275d8;" onclick="selectColor('#0275d8', this)" title="藍色"></div>
+                        <div class="color-btn" style="background-color: #5cb85c;" onclick="selectColor('#5cb85c', this)" title="綠色"></div>
+                        <div class="color-btn" style="background-color: #f0ad4e;" onclick="selectColor('#f0ad4e', this)" title="橘黃色"></div>
+                        <div class="color-btn" style="background-color: #9b59b6;" onclick="selectColor('#9b59b6', this)" title="紫色"></div>
+                        
+                        <!-- 全彩調色盤 -->
+                        <label class="color-picker-wrapper" id="customColorWrapper" title="自訂調色盤">
+                            <span>🎨 調色盤</span>
+                            <input type="color" id="customColorPicker" value="#ff0080" oninput="selectCustomColor(this.value)" onchange="selectCustomColor(this.value)">
+                        </label>
+                    </div>
+                    <div class="tool-group">
+                        <label>符號：</label>
+                        <div class="symbol-bar" id="studentSymbolBar">
+                            <button type="button" class="symbol-btn" data-symbol="+" onclick="useSymbol('+')" title="加">+</button>
+                            <button type="button" class="symbol-btn" data-symbol="−" onclick="useSymbol('−')" title="減">−</button>
+                            <button type="button" class="symbol-btn" data-symbol="×" onclick="useSymbol('×')" title="乘">×</button>
+                            <button type="button" class="symbol-btn" data-symbol="÷" onclick="useSymbol('÷')" title="除">÷</button>
+                            <button type="button" class="symbol-btn" data-symbol="=" onclick="useSymbol('=')" title="等於">=</button>
+                            <button type="button" class="symbol-btn" data-symbol=">" onclick="useSymbol('>')" title="大於">&gt;</button>
+                            <button type="button" class="symbol-btn" data-symbol="<" onclick="useSymbol('<')" title="小於">&lt;</button>
+                        </div>
+                        <span class="stamp-hint" id="stampHint"></span>
+                    </div>
+                    <div class="tool-group">
+                        <button class="action-btn btn-fullscreen" id="btnFullscreen" onclick="toggleFullscreen()" style="padding: 8px 14px; font-size: 14px;">⛶ 全螢幕作答</button>
+                    </div>
+                </div>
+
+                <!-- 手寫畫布作答區 -->
+                <div class="canvas-container" id="canvasContainer">
+                    <canvas id="paintCanvas" width="1200" height="600"></canvas>
+                </div>
+
+                <!-- 打字算式作答區 -->
+                <div class="typing-container" id="typingContainer">
+                    <label style="font-weight: bold; display: block; margin-bottom: 6px; color: #333;">
+                        ⌨️ 請輸入數學算式與答案（支援直接輸入分數與帶分數，例：<code>3 1/2 + 2 1/4 = 5 3/4</code> 或 <code>三又二分之一</code>）：
+                    </label>
+                    <textarea id="studentTypingInput" class="typing-textarea" placeholder="在此輸入算式與答案...&#10;例如：&#10;1/2 + 1/3 = 3/6 + 2/6 = 5/6&#10;答：5/6" oninput="updateStudentTypingPreview()"></textarea>
+                    <div style="margin-top: 8px; font-size: 13px; font-weight: bold; color: #28a745;">📐 算式即時渲染預覽：</div>
+                    <div id="studentTypingPreview" class="typing-math-preview">（尚無輸入內容）</div>
+                </div>
+
+                <div class="controls">
+                    <button class="action-btn btn-clear" id="btnClearWork" onclick="clearCurrentWork()">清除全畫布</button>
+                    <button class="action-btn btn-submit" id="submitBtn" onclick="submitCanvas()">提交算式</button>
+                </div>
+            </div>
+
+            <div id="answerDisplayArea" style="display: none;"></div>
+        </div>
+    </div>
+
+    <!-- ================= 2. 教師後台區塊 ================= -->
+    <div id="teacherSection" class="view-section">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-wrap: wrap; gap: 10px;">
+            <h2 style="margin: 0;">教師後台管理</h2>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <button class="action-btn btn-export" style="padding: 8px 15px;" onclick="exportStudentScores()">📊 匯出學生分數 (CSV)</button>
+                <button class="action-btn" id="btnToggleShowHidden" style="padding: 8px 15px; background-color: #e9ecef;" onclick="toggleShowHiddenStudents()">👁️ 顯示已隱藏 (<span id="hiddenStudentCount">0</span>)</button>
+                <button class="action-btn btn-clear" style="padding: 8px 15px;" onclick="deleteAllStudents()">🗑️ 清空全班資料</button>
+                <button class="action-btn btn-logout" style="padding: 8px 15px;" onclick="teacherLogout()">登出後台</button>
+            </div>
+        </div>
+
+        <!-- 題目匯入與派送控制面板 -->
+        <div class="teacher-q-panel">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                <h3 style="margin: 0; color: #007bff;">📝 題庫與派送控制</h3>
+                <div>
+                    <strong>目前狀態：</strong>
+                    <span id="dispatchStatusBadge" class="status-badge inactive">未派送</span>
+                    <span id="teacherTimerBadge" class="status-badge" style="background-color: #ffc107; color: #212529; display: none; margin-left: 5px;">⏳ 倒數：<span id="teacherCountdownText">00:00</span></span>
+                </div>
+            </div>
+
+            <!-- 題庫選擇與批次匯入區 -->
+            <div style="background: #e9ecef; padding: 12px; border-radius: 6px; margin-bottom: 15px;">
+                <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                    <label style="font-weight: bold; white-space: nowrap;">📚 選擇題庫題目：</label>
+                    <select id="questionBankSelect" style="flex: 1; min-width: 220px;" onchange="onQuestionSelectChange()">
+                        <option value="">-- 請選擇題目 --</option>
+                    </select>
+                    <button class="action-btn" style="padding: 8px 12px; font-size: 13px;" onclick="openBatchModal()">📥 批次匯入題目</button>
+                    <button class="action-btn btn-clear" style="padding: 8px 12px; font-size: 13px;" onclick="deleteSelectedQuestion()">🗑️ 刪除此題</button>
+                    <button class="action-btn btn-clear" style="padding: 8px 12px; font-size: 13px; background-color: #bd2130 !important;" onclick="clearAllQuestions()">💥 清空全題庫</button>
+                </div>
+            </div>
+
+            <!-- 題目輸入區與即時數學渲染預覽 -->
+            <div class="input-group">
+                <label>題目敘述（文字 / 真假分數 / 帶分數）：</label>
+                <div class="symbol-bar teacher-symbol-bar">
+                    <button type="button" class="symbol-btn" onclick="insertSymbolToTextarea('teacherQText', '+')" title="加">+</button>
+                    <button type="button" class="symbol-btn" onclick="insertSymbolToTextarea('teacherQText', '−')" title="減">−</button>
+                    <button type="button" class="symbol-btn" onclick="insertSymbolToTextarea('teacherQText', '×')" title="乘">×</button>
+                    <button type="button" class="symbol-btn" onclick="insertSymbolToTextarea('teacherQText', '÷')" title="除">÷</button>
+                    <button type="button" class="symbol-btn" onclick="insertSymbolToTextarea('teacherQText', '=')" title="等於">=</button>
+                    <button type="button" class="symbol-btn" onclick="insertSymbolToTextarea('teacherQText', '>')" title="大於">&gt;</button>
+                    <button type="button" class="symbol-btn" onclick="insertSymbolToTextarea('teacherQText', '<')" title="小於">&lt;</button>
+                </div>
+                <textarea id="teacherQText" rows="3" placeholder="支援帶分數與各式輸入，例：三又四分之三、3 1/2、3又1/2、3-1/2..." oninput="updateTeacherPreview()"></textarea>
+                <div id="teacherQPreview" class="math-preview-box">題目渲染預覽：</div>
+            </div>
+
+            <div class="input-group">
+                <label>上傳題目圖片（可選）：</label>
+                <input type="file" id="teacherQImgInput" accept="image/*" onchange="previewQuestionImage(event)">
+                <div id="qImgPreviewContainer" style="margin-top: 8px; display: none;">
+                    <img id="qImgPreview" src="" style="max-height: 120px; border: 1px solid #ccc; border-radius: 4px; vertical-align: middle;">
+                    <button type="button" class="action-btn btn-clear" style="padding: 4px 8px; font-size: 12px; margin-left: 10px;" onclick="removeQuestionImage()">移除圖片</button>
+                </div>
+            </div>
+
+            <hr style="border: 0; border-top: 1px solid #dee2e6; margin: 15px 0;">
+
+            <!-- 答案/解析輸入區 -->
+            <div class="input-group">
+                <label style="color: #28a745;">參考答案與解析（文字 / 帶分數）：</label>
+                <div class="symbol-bar teacher-symbol-bar">
+                    <button type="button" class="symbol-btn" onclick="insertSymbolToTextarea('teacherAnsText', '+')" title="加">+</button>
+                    <button type="button" class="symbol-btn" onclick="insertSymbolToTextarea('teacherAnsText', '−')" title="減">−</button>
+                    <button type="button" class="symbol-btn" onclick="insertSymbolToTextarea('teacherAnsText', '×')" title="乘">×</button>
+                    <button type="button" class="symbol-btn" onclick="insertSymbolToTextarea('teacherAnsText', '÷')" title="除">÷</button>
+                    <button type="button" class="symbol-btn" onclick="insertSymbolToTextarea('teacherAnsText', '=')" title="等於">=</button>
+                    <button type="button" class="symbol-btn" onclick="insertSymbolToTextarea('teacherAnsText', '>')" title="大於">&gt;</button>
+                    <button type="button" class="symbol-btn" onclick="insertSymbolToTextarea('teacherAnsText', '<')" title="小於">&lt;</button>
+                </div>
+                <textarea id="teacherAnsText" rows="2" placeholder="可輸入參考答案，例：四又二分之一 或 4 1/2 ..." oninput="updateTeacherPreview()"></textarea>
+                <div id="teacherAnsPreview" class="math-preview-box" style="border-color: #28a745;">答案渲染預覽：</div>
+            </div>
+
+            <div class="input-group">
+                <label style="color: #28a745;">上傳答案圖片（可選）：</label>
+                <input type="file" id="teacherAnsImgInput" accept="image/*" onchange="previewAnswerImage(event)">
+                <div id="ansImgPreviewContainer" style="margin-top: 8px; display: none;">
+                    <img id="ansImgPreview" src="" style="max-height: 120px; border: 1px solid #ccc; border-radius: 4px; vertical-align: middle;">
+                    <button type="button" class="action-btn btn-clear" style="padding: 4px 8px; font-size: 12px; margin-left: 10px;" onclick="removeAnswerImage()">移除答案圖片</button>
+                </div>
+            </div>
+
+            <!-- 倒數計時設定（需手動點擊開始倒數） -->
+            <div class="input-group" style="background: #e7f5ff; padding: 12px; border-radius: 6px; border: 1px solid #b3d7ff;">
+                <label style="color: #0056b3;">⏱️ 作答倒數計時設定（秒）：</label>
+                <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                    <input type="number" id="teacherTimerSec" value="180" min="1" placeholder="例如: 180 (相當於 3 分鐘)" style="flex: 1; min-width: 180px;">
+                    <button type="button" class="action-btn btn-timer-start" style="padding: 10px 18px;" onclick="startManualCountdown()">⏱️ 開始倒數計時</button>
+                    <button type="button" class="action-btn btn-logout" style="padding: 10px 14px;" onclick="stopManualCountdown()">⏹️ 停止倒數</button>
+                </div>
+                <small style="color: #666; display: block; margin-top: 6px;">※ 派送題目時不會自動倒數；請於題目派送後，設定好秒數並點擊「⏱️ 開始倒數計時」按鈕才會啟動全班同步倒數。</small>
+            </div>
+
+            <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 15px;">
+                <button class="action-btn" style="background-color: #17a2b8; color: white; border: none;" onclick="saveQuestion()">💾 保存題目至題庫</button>
+                <button class="action-btn btn-submit" onclick="setDispatchState(true)">🚀 派送此題給學生 (隱藏學生答案)</button>
+                <button class="action-btn btn-clear" onclick="setDispatchState(false)">⏹️ 停止派送 (學生端重置為提示頁)</button>
+            </div>
+        </div>
+
+        <p><small>（學生依座號順序自動排列；點擊卡片右上角 🙈 可隱藏學生帳號，點擊 ✖ 可刪除帳號）</small></p>
+        <hr>
+        <div class="grid" id="submissionContainer">
+            <p>資料載入中...</p>
+        </div>
+    </div>
+
+    <!-- 教師登入 Modal -->
+    <div id="teacherLoginModal" class="modal">
+        <div class="modal-content" style="width: 350px;">
+            <span class="close-modal" onclick="closeTeacherModal()">&times;</span>
+            <h3 style="text-align: center; margin-top: 0;">教師身份驗證</h3>
+            <div class="input-group">
+                <label>帳號</label>
+                <input type="text" id="teacherAccount" placeholder="請輸入教師帳號">
+            </div>
+            <div class="input-group">
+                <label>密碼</label>
+                <input type="password" id="teacherPassword" placeholder="請輸入教師密碼">
+            </div>
+            <button class="action-btn btn-submit" style="width: 100%; margin-top: 10px;" onclick="verifyTeacherLogin()">登入後台</button>
+        </div>
+    </div>
+
+    <!-- 批次匯入 Modal (純文字/CSV 格式，支援分數與帶分數輸入) -->
+    <div id="batchImportModal" class="modal">
+        <div class="modal-content" style="width: 580px; max-width: 95%;">
+            <span class="close-modal" onclick="closeBatchModal()">&times;</span>
+            <h3 style="margin-top: 0; color: #007bff;">📥 批次匯入題目 (純文字/CSV)</h3>
+            <p style="font-size: 13px; color: #555; margin-bottom: 10px; line-height: 1.5;">
+                <strong>格式說明：</strong>每行一題，題目與參考答案之間請用直線 <code>|</code> 或逗號 <code>,</code> 分隔。<br>
+                💡 <strong>帶分數輸入例：</strong><br>
+                <code>三又四分之三加二分之一 | 四又四分之一</code><br>
+                <code>3 1/2 + 2 1/4 | 5 3/4</code> 或 <code>3-1/2 ÷ 1/3 | 10-1/2</code>
+            </p>
+            <div class="input-group">
+                <label>1. 選擇 TXT / CSV 檔案：</label>
+                <input type="file" id="txtFileInput" accept=".txt,.csv" onchange="handleTXTFileSelect(event)">
+            </div>
+            <div class="input-group">
+                <label>2. 或直接貼上文字內容：</label>
+                <textarea id="txtContentText" rows="7" placeholder="三又四分之三加五分之二 | 四又二十分之三&#10;3 1/2 + 2 1/4 | 5 3/4&#10;1-1/2 ÷ 1/3 | 4-1/2"></textarea>
+            </div>
+            <div style="text-align: right; margin-top: 15px;">
+                <button class="action-btn" style="margin-right: 8px;" onclick="closeBatchModal()">取消</button>
+                <button class="action-btn btn-submit" onclick="executeBatchImport()">確認匯入</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 圖片燈箱 Modal -->
+    <div id="imageModal" class="modal" onclick="closeModal()">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <span class="close-modal" onclick="closeModal()">&times;</span>
+            <img id="modalImage" src="" alt="放大檢視算式">
+        </div>
+    </div>
+
+    <!-- 分數與帶分數文字轉 LaTeX 數學解析腳本 -->
+    <script>
+        // 中文數字轉換為阿拉伯數字 (支援 0~99)
+        function chineseToNum(str) {
+            if (!str) return '';
+            if (!isNaN(str)) return parseInt(str, 10);
+            
+            const map = {'零':0,'一':1,'二':2,'兩':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9};
+            if (str.length === 1 && map[str] !== undefined) return map[str];
+            if (str === '十') return 10;
+
+            if (str.includes('十')) {
+                let parts = str.split('十');
+                let tens = parts[0] ? (map[parts[0]] !== undefined ? map[parts[0]] : 1) : 1;
+                let ones = parts[1] ? (map[parts[1]] !== undefined ? map[parts[1]] : 0) : 0;
+                return tens * 10 + ones;
+            }
+            return str;
+        }
+
+        // 將口語分數、斜線分數、阿拉伯/中文帶分數自動解析轉換為 LaTeX KaTeX 格式
+        function parseMathText(text) {
+            if (!text) return '';
+            
+            let processed = text;
+
+            // 1. 中文/混合帶分數「X又Y分之Z」(例：三又四分之三、3又四分之三)
+            processed = processed.replace(/([0-9]+|[一二三四五六七八九十]+)\s*又\s*([0-9]+|[一二三四五六七八九十]+)\s*分之\s*([0-9]+|[一二三四五六七八九十]+)/g, (match, whole, den, num) => {
+                let w = chineseToNum(whole);
+                let d = chineseToNum(den);
+                let n = chineseToNum(num);
+                return `\\(${w}\\frac{${n}}{${d}}\\)`;
+            });
+
+            // 2. 中文/混合帶分數「X又 N/D」(例：3又1/2, 三又1/2)
+            processed = processed.replace(/([0-9]+|[一二三四五六七八九十]+)\s*又\s*(\d+)\/(\d+)/g, (match, whole, num, den) => {
+                let w = chineseToNum(whole);
+                return `\\(${w}\\frac{${num}}{${den}}\\)`;
+            });
+
+            // 3. 阿拉伯數字帶分數 (例：3 1/2, 3-1/2, 3_1/2)
+            processed = processed.replace(/(\d+)\s*[\s_\-]\s*(\d+)\/(\d+)/g, '\\($1\\frac{$2}{$3}\\)');
+
+            // 4. 一般中文真假分數「Y分之Z」(例：二分之一 -> \frac{1}{2})
+            processed = processed.replace(/([0-9]+|[一二三四五六七八九十]+)\s*分之\s*([0-9]+|[一二三四五六七八九十]+)/g, (match, den, num) => {
+                let d = chineseToNum(den);
+                let n = chineseToNum(num);
+                return `\\(\\frac{${n}}{${d}}\\)`;
+            });
+
+            // 5. 一般斜線分數「1/2」
+            processed = processed.replace(/(\d+)\/(\d+)/g, '\\(\\frac{$1}{$2}\\)');
+
+            // 6. 運算符號轉換
+            processed = processed.replace(/除以/g, ' \\(\\div\\) ');
+            processed = processed.replace(/乘以/g, ' \\(\\times\\) ');
+
+            return processed;
+        }
+
+        // 在文字框游標位置插入運算符號 (前後自動補空白，並即時更新預覽)
+        // 註：減號使用「−」(U+2212)，避免與帶分數寫法「3-1/2」的連字號混淆
+        function insertSymbolToTextarea(textareaId, symbol) {
+            const el = document.getElementById(textareaId);
+            if (!el) return;
+            const start = el.selectionStart != null ? el.selectionStart : el.value.length;
+            const end = el.selectionEnd != null ? el.selectionEnd : el.value.length;
+            const before = el.value.slice(0, start);
+            const after = el.value.slice(end);
+            const needLeft = before.length > 0 && !/\s$/.test(before);
+            const insertText = (needLeft ? ' ' : '') + symbol + ' ';
+            el.value = before + insertText + after;
+            const pos = before.length + insertText.length;
+            el.focus();
+            try { el.setSelectionRange(pos, pos); } catch (_) {}
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+
+        // 渲染指定 DOM 元素內的數學算式
+        function renderMathInContainer(container, text) {
+            if (!container) return;
+            container.innerHTML = parseMathText(text);
+            if (window.renderMathInElement) {
+                renderMathInElement(container, {
+                    delimiters: [
+                        {left: '$$', right: '$$', display: true},
+                        {left: '$', right: '$', display: false},
+                        {left: '\\(', right: '\\)', display: false},
+                        {left: '[', right: ']', display: true}
+                    ],
+                    throwOnError: false
+                });
+            }
+        }
+
+        // 教師端輸入時的即時數學渲染預覽
+        function updateTeacherPreview() {
+            const qText = document.getElementById('teacherQText').value;
+            const qPrev = document.getElementById('teacherQPreview');
+            if (qPrev) {
+                renderMathInContainer(qPrev, qText ? '<strong>題目預覽：</strong>' + qText : '題目渲染預覽：');
+            }
+
+            const ansText = document.getElementById('teacherAnsText').value;
+            const ansPrev = document.getElementById('teacherAnsPreview');
+            if (ansPrev) {
+                renderMathInContainer(ansPrev, ansText ? '<strong>答案預覽：</strong>' + ansText : '答案渲染預覽：');
+            }
+        }
+
+        // 學生打字輸入時的即時數學渲染預覽
+        function updateStudentTypingPreview() {
+            const inputEl = document.getElementById('studentTypingInput');
+            const prevEl = document.getElementById('studentTypingPreview');
+            if (!inputEl || !prevEl) return;
+            const val = inputEl.value;
+            if (!val.trim()) {
+                prevEl.innerHTML = '<span style="color:#999;">（尚無輸入內容）</span>';
+                return;
+            }
+            const escaped = val
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+            renderMathInContainer(prevEl, escaped);
+        }
+    </script>
+
+    <!-- 載入 Firebase SDK 模組與資料庫運作 -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getFirestore, collection, doc, setDoc, updateDoc, deleteDoc, getDocs, writeBatch, query, orderBy, onSnapshot, serverTimestamp, increment, getDoc, addDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+        // Firebase 設定
+        const firebaseConfig = {
+            apiKey: "AIzaSyDM6E-wTmBVndvMsQODPc8mboGnnWlQrOk",
+            authDomain: "math-a9d42.firebaseapp.com",
+            projectId: "math-a9d42",
+            storageBucket: "math-a9d42.firebasestorage.app",
+            messagingSenderId: "1096973939162",
+            appId: "1:1096973939162:web:ff7b8189fb71f7ec4910e3",
+            measurementId: "G-DHJ1TL08NV"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        // 全局狀態
+        window.currentStudent = null;
+        window.isDispatched = false;
+        window.lastStudentSnapshot = null;
+        window.showHiddenStudents = false;
+        
+        let questionBank = [];
+        let currentQuestionId = null;
+        let currentQuestionImageBase64 = "";
+        let currentAnswerImageBase64 = "";
+        let studentDocUnsubscribe = null;
+        let lastDispatchSessionId = null;
+        let currentDispatchSessionId = null;
+        let submittedSessionId = null; // 紀錄學生已完成提交的題次，提交後自動切回專心上課畫面
+
+        // 座號自然排序輔助函式 (支援 1, 2, 10 與 01, 02 等混合格式)
+        function sortStudentsBySeatNo(studentsList) {
+            return studentsList.sort((a, b) => {
+                const seatA = String(a.seatNo || '').trim();
+                const seatB = String(b.seatNo || '').trim();
+                const numA = parseInt(seatA, 10);
+                const numB = parseInt(seatB, 10);
+                if (!isNaN(numA) && !isNaN(numB) && numA !== numB) {
+                    return numA - numB;
+                }
+                return seatA.localeCompare(seatB, 'zh-Hant-TW', { numeric: true });
+            });
+        }
+
+        // --- Web Audio API 聲效合成器 (免外部音檔) ---
+        let audioCtx = null;
+        function getAudioContext() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            return audioCtx;
+        }
+
+        const unlockAudio = () => {
+            getAudioContext();
+            document.removeEventListener('click', unlockAudio);
+            document.removeEventListener('touchstart', unlockAudio);
+        };
+        document.addEventListener('click', unlockAudio);
+        document.addEventListener('touchstart', unlockAudio);
+
+        function playWarningSound() {
+            try {
+                const ctx = getAudioContext();
+                const now = ctx.currentTime;
+                [800, 1000].forEach((freq, idx) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.15);
+                    gain.gain.setValueAtTime(0.3, now + idx * 0.15);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.15 + 0.12);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now + idx * 0.15);
+                    osc.stop(now + idx * 0.15 + 0.12);
+                });
+            } catch(e) { console.error("音效播放失敗:", e); }
+        }
+
+        function playExplosionSound() {
+            try {
+                const ctx = getAudioContext();
+                const now = ctx.currentTime;
+                const duration = 1.5;
+
+                const bufferSize = ctx.sampleRate * duration;
+                const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+                const output = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    output[i] = Math.random() * 2 - 1;
+                }
+
+                const whiteNoise = ctx.createBufferSource();
+                whiteNoise.buffer = buffer;
+
+                const filter = ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(800, now);
+                filter.frequency.exponentialRampToValueAtTime(30, now + duration);
+
+                const gain = ctx.createGain();
+                gain.gain.setValueAtTime(1.0, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + duration);
+
+                whiteNoise.connect(filter);
+                filter.connect(gain);
+                gain.connect(ctx.destination);
+
+                whiteNoise.start(now);
+                whiteNoise.stop(now + duration);
+            } catch(e) { console.error("音效播放失敗:", e); }
+        }
+
+        let globalTimerInterval = null; 
+        let playedWarningForTimer = null;   
+        let playedExplosionForTimer = null; 
+
+        function handleSyncTimer(timerEndTime) {
+            if (globalTimerInterval) {
+                clearInterval(globalTimerInterval);
+                globalTimerInterval = null;
+            }
+
+            const studentBadge = document.getElementById('studentTimerBadge');
+            const studentText = document.getElementById('studentCountdownText');
+            const teacherBadge = document.getElementById('teacherTimerBadge');
+            const teacherText = document.getElementById('teacherCountdownText');
+
+            if (!timerEndTime || timerEndTime <= 0) {
+                if (studentBadge) studentBadge.style.display = 'none';
+                if (teacherBadge) teacherBadge.style.display = 'none';
+                return;
+            }
+
+            if (studentBadge) studentBadge.style.display = 'inline-block';
+            if (teacherBadge) teacherBadge.style.display = 'inline-block';
+
+            function updateCountdownUI() {
+                const now = Date.now();
+                const diff = Math.max(0, Math.ceil((timerEndTime - now) / 1000));
+
+                if (diff <= 10 && diff > 0 && playedWarningForTimer !== timerEndTime) {
+                    playedWarningForTimer = timerEndTime;
+                    playWarningSound();
+                }
+
+                if (diff <= 0) {
+                    if (studentText) studentText.innerText = "⏰ 時間到！";
+                    if (teacherText) teacherText.innerText = "⏰ 時間到！";
+
+                    if (playedExplosionForTimer !== timerEndTime) {
+                        playedExplosionForTimer = timerEndTime;
+                        playExplosionSound();
+                    }
+
+                    clearInterval(globalTimerInterval);
+                    globalTimerInterval = null;
+                } else {
+                    const m = Math.floor(diff / 60);
+                    const s = diff % 60;
+                    const timeStr = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+                    if (studentText) studentText.innerText = timeStr;
+                    if (teacherText) teacherText.innerText = timeStr;
+                }
+            }
+
+            updateCountdownUI();
+            globalTimerInterval = setInterval(updateCountdownUI, 1000);
+        }
+
+        // 切換學生端顯示「專心上課」畫面
+        window.enterRestNoticeView = function() {
+            if (typeof window.exitFullscreenIfNeeded === 'function') {
+                window.exitFullscreenIfNeeded();
+            }
+            const noQuestionNotice = document.getElementById('noQuestionNotice');
+            const activeTaskArea = document.getElementById('activeTaskArea');
+            const answerDisplayArea = document.getElementById('answerDisplayArea');
+            if (noQuestionNotice) noQuestionNotice.style.display = 'block';
+            if (activeTaskArea) activeTaskArea.style.display = 'none';
+            if (answerDisplayArea) answerDisplayArea.style.display = 'none';
+        };
+
+        function listenToQuestionBank() {
+            const q = query(collection(db, "questions"), orderBy("createdAt", "asc"));
+            onSnapshot(q, (snapshot) => {
+                questionBank = [];
+                const select = document.getElementById('questionBankSelect');
+                if (!select) return;
+
+                select.innerHTML = '<option value="">-- 請選擇題目 --</option>';
+                let idx = 1;
+                snapshot.forEach((docSnap) => {
+                    const qData = docSnap.data();
+                    qData.id = docSnap.id;
+                    questionBank.push(qData);
+
+                    const titleText = qData.questionText 
+                        ? qData.questionText.substring(0, 25).replace(/\n/g, ' ') 
+                        : (qData.questionImage ? '[圖片題目]' : '無內文');
+                    
+                    const opt = document.createElement('option');
+                    opt.value = qData.id;
+                    opt.textContent = `第 ${idx} 題：${titleText}`;
+                    select.appendChild(opt);
+                    idx++;
+                });
+
+                if (currentQuestionId) {
+                    select.value = currentQuestionId;
+                }
+            });
+        }
+
+        listenToQuestionBank();
+
+        window.onQuestionSelectChange = function() {
+            const select = document.getElementById('questionBankSelect');
+            const selectedId = select.value;
+            currentQuestionId = selectedId;
+
+            if (!selectedId) {
+                document.getElementById('teacherQText').value = '';
+                document.getElementById('teacherAnsText').value = '';
+                removeQuestionImage();
+                removeAnswerImage();
+                updateTeacherPreview();
+                return;
+            }
+
+            const qData = questionBank.find(q => q.id === selectedId);
+            if (qData) {
+                document.getElementById('teacherQText').value = qData.questionText || '';
+                document.getElementById('teacherAnsText').value = qData.answerText || '';
+
+                if (qData.questionImage) {
+                    currentQuestionImageBase64 = qData.questionImage;
+                    document.getElementById('qImgPreview').src = qData.questionImage;
+                    document.getElementById('qImgPreviewContainer').style.display = 'block';
+                } else {
+                    removeQuestionImage();
+                }
+
+                if (qData.answerImage) {
+                    currentAnswerImageBase64 = qData.answerImage;
+                    document.getElementById('ansImgPreview').src = qData.answerImage;
+                    document.getElementById('ansImgPreviewContainer').style.display = 'block';
+                } else {
+                    removeAnswerImage();
+                }
+
+                updateTeacherPreview();
+            }
+        };
+
+        window.openBatchModal = function() {
+            document.getElementById('batchImportModal').style.display = 'flex';
+        };
+
+        window.closeBatchModal = function() {
+            document.getElementById('batchImportModal').style.display = 'none';
+            document.getElementById('txtFileInput').value = '';
+            document.getElementById('txtContentText').value = '';
+        };
+
+        window.handleTXTFileSelect = function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(evt) {
+                    document.getElementById('txtContentText').value = evt.target.result;
+                };
+                reader.readAsText(file, 'UTF-8');
+            }
+        };
+
+        window.executeBatchImport = async function() {
+            const rawText = document.getElementById('txtContentText').value.trim();
+            if (!rawText) {
+                alert("請選取文字檔或貼上文字內容！");
+                return;
+            }
+
+            const lines = rawText.split('\n');
+            const batch = writeBatch(db);
+            let count = 0;
+
+            lines.forEach(line => {
+                line = line.trim();
+                if (!line) return;
+
+                let qText = "";
+                let aText = "";
+
+                if (line.includes('|')) {
+                    const parts = line.split('|');
+                    qText = parts[0].trim();
+                    aText = parts.slice(1).join('|').trim();
+                } else if (line.includes('\t')) {
+                    const parts = line.split('\t');
+                    qText = parts[0].trim();
+                    aText = parts.slice(1).join('\t').trim();
+                } else if (line.includes(',')) {
+                    const parts = line.split(',');
+                    qText = parts[0].trim();
+                    aText = parts.slice(1).join(',').trim();
+                } else {
+                    qText = line.trim();
+                }
+
+                if (qText) {
+                    const qRef = doc(collection(db, "questions"));
+                    batch.set(qRef, {
+                        questionText: qText,
+                        questionImage: "",
+                        answerText: aText,
+                        answerImage: "",
+                        createdAt: serverTimestamp()
+                    });
+                    count++;
+                }
+            });
+
+            if (count === 0) {
+                alert("未解析到任何有效的題目！");
+                return;
+            }
+
+            try {
+                await batch.commit();
+                alert(`成功批次匯入 ${count} 筆題目至題庫！`);
+                closeBatchModal();
+            } catch (err) {
+                console.error("批次匯入失敗:", err);
+                alert("匯入失敗：" + err.message);
+            }
+        };
+
+        window.deleteSelectedQuestion = async function() {
+            if (!currentQuestionId) {
+                alert("請先選擇要刪除的題目！");
+                return;
+            }
+            if (confirm("確定要刪除題庫中的此題目嗎？")) {
+                try {
+                    await deleteDoc(doc(db, "questions", currentQuestionId));
+                    currentQuestionId = null;
+                    document.getElementById('teacherQText').value = '';
+                    document.getElementById('teacherAnsText').value = '';
+                    removeQuestionImage();
+                    removeAnswerImage();
+                    updateTeacherPreview();
+                    alert("題目已成功刪除！");
+                } catch (err) {
+                    alert("刪除失敗：" + err.message);
+                }
+            }
+        };
+
+        window.clearAllQuestions = async function() {
+            if (confirm("⚠️ 確定要清空題庫中的【所有題目】嗎？\n此動作將無法復原！")) {
+                try {
+                    const querySnapshot = await getDocs(collection(db, "questions"));
+                    if (querySnapshot.empty) {
+                        alert("目前題庫中沒有任何題目可以清空。");
+                        return;
+                    }
+
+                    const batch = writeBatch(db);
+                    querySnapshot.forEach((docSnap) => {
+                        batch.delete(docSnap.ref);
+                    });
+
+                    await batch.commit();
+
+                    currentQuestionId = null;
+                    document.getElementById('teacherQText').value = '';
+                    document.getElementById('teacherAnsText').value = '';
+                    removeQuestionImage();
+                    removeAnswerImage();
+                    updateTeacherPreview();
+
+                    alert("整個題庫已成功清空！");
+                } catch (err) {
+                    console.error("清空題庫失敗:", err);
+                    alert("清空失敗：" + err.message);
+                }
+            }
+        };
+
+        function listenToQuestionState() {
+            const qRef = doc(db, "settings", "currentQuestion");
+            onSnapshot(qRef, (docSnap) => {
+                if (docSnap.exists()) {
+                    const data = docSnap.data();
+                    const isDispatched = data.isDispatched || false;
+                    const sessionId = data.dispatchSessionId || null;
+                    window.isDispatched = isDispatched;
+                    currentDispatchSessionId = sessionId;
+
+                    if (window.renderTeacherCards && window.lastStudentSnapshot) {
+                        window.renderTeacherCards(window.lastStudentSnapshot);
+                    }
+
+                    const noQuestionNotice = document.getElementById('noQuestionNotice');
+                    const activeTaskArea = document.getElementById('activeTaskArea');
+                    const answerDisplayArea = document.getElementById('answerDisplayArea');
+
+                    if (noQuestionNotice && activeTaskArea && answerDisplayArea) {
+                        if (isDispatched) {
+                            // 若有新派送的題次，清除先前的輸入並重設已提交旗標
+                            if (lastDispatchSessionId !== sessionId) {
+                                lastDispatchSessionId = sessionId;
+                                submittedSessionId = null;
+                                if (typeof window.clearAllStudentInputs === 'function') {
+                                    window.clearAllStudentInputs();
+                                } else if (typeof window.clearCanvas === 'function') {
+                                    window.clearCanvas();
+                                }
+                            }
+
+                            // 若學生已提交此題次，維持顯示專心上課畫面
+                            if (sessionId && submittedSessionId === sessionId) {
+                                window.enterRestNoticeView();
+                                handleSyncTimer(0);
+                            } else {
+                                noQuestionNotice.style.display = 'none';
+                                answerDisplayArea.style.display = 'none';
+                                activeTaskArea.style.display = 'block';
+
+                                const qTextDisplay = document.getElementById('questionTextDisplay');
+                                renderMathInContainer(qTextDisplay, data.questionText || "（無文字敘述）");
+
+                                const qImg = document.getElementById('questionImageDisplay');
+                                if (data.questionImage) {
+                                    qImg.src = data.questionImage;
+                                    qImg.style.display = 'block';
+                                } else {
+                                    qImg.style.display = 'none';
+                                }
+
+                                handleSyncTimer(data.timerEndTime || 0);
+                            }
+                        } else {
+                            lastDispatchSessionId = null;
+                            submittedSessionId = null;
+                            window.enterRestNoticeView();
+                            handleSyncTimer(0);
+                        }
+                    }
+
+                    const badge = document.getElementById('dispatchStatusBadge');
+                    if (badge) {
+                        if (isDispatched) {
+                            badge.innerText = '已派送中（學生作答中，後台學生答案隱藏）';
+                            badge.className = 'status-badge active';
+                        } else {
+                            badge.innerText = '未派送 / 已停止（學生端顯示專心上課提示）';
+                            badge.className = 'status-badge inactive';
+                        }
+                    }
+                } else {
+                    window.isDispatched = false;
+                    lastDispatchSessionId = null;
+                    currentDispatchSessionId = null;
+                    submittedSessionId = null;
+                    handleSyncTimer(0);
+                    window.enterRestNoticeView();
+                }
+            });
+        }
+
+        listenToQuestionState();
+
+        window.previewQuestionImage = function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    currentQuestionImageBase64 = event.target.result;
+                    document.getElementById('qImgPreview').src = currentQuestionImageBase64;
+                    document.getElementById('qImgPreviewContainer').style.display = 'block';
+                };
+                reader.readAsDataURL(file);
+            }
+        };
+
+        window.removeQuestionImage = function() {
+            currentQuestionImageBase64 = "";
+            document.getElementById('teacherQImgInput').value = "";
+            document.getElementById('qImgPreview').src = "";
+            document.getElementById('qImgPreviewContainer').style.display = 'none';
+        };
+
+        window.previewAnswerImage = function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    currentAnswerImageBase64 = event.target.result;
+                    document.getElementById('ansImgPreview').src = currentAnswerImageBase64;
+                    document.getElementById('ansImgPreviewContainer').style.display = 'block';
+                };
+                reader.readAsDataURL(file);
+            }
+        };
+
+        window.removeAnswerImage = function() {
+            currentAnswerImageBase64 = "";
+            document.getElementById('teacherAnsImgInput').value = "";
+            document.getElementById('ansImgPreview').src = "";
+            document.getElementById('ansImgPreviewContainer').style.display = 'none';
+        };
+
+        window.saveQuestion = async function() {
+            const qText = document.getElementById('teacherQText').value.trim();
+            const ansText = document.getElementById('teacherAnsText').value.trim();
+
+            if (!qText && !currentQuestionImageBase64) {
+                alert("請至少輸入題目文字或上傳題目圖片！");
+                return;
+            }
+
+            try {
+                if (currentQuestionId) {
+                    await setDoc(doc(db, "questions", currentQuestionId), {
+                        questionText: qText,
+                        questionImage: currentQuestionImageBase64 || "",
+                        answerText: ansText,
+                        answerImage: currentAnswerImageBase64 || "",
+                        updatedAt: serverTimestamp()
+                    }, { merge: true });
+                    alert("題目內容已在題庫中更新成功！");
+                } else {
+                    const newRef = await addDoc(collection(db, "questions"), {
+                        questionText: qText,
+                        questionImage: currentQuestionImageBase64 || "",
+                        answerText: ansText,
+                        answerImage: currentAnswerImageBase64 || "",
+                        createdAt: serverTimestamp()
+                    });
+                    currentQuestionId = newRef.id;
+                    alert("新題目已成功保存至題庫！");
+                }
+            } catch (error) {
+                console.error("保存失敗:", error);
+                alert("保存失敗：" + error.message);
+            }
+        };
+
+        window.setDispatchState = async function(isDispatched) {
+            getAudioContext();
+
+            const qText = document.getElementById('teacherQText').value.trim();
+            const ansText = document.getElementById('teacherAnsText').value.trim();
+
+            try {
+                if (isDispatched) {
+                    const studentsSnap = await getDocs(collection(db, "students"));
+                    if (!studentsSnap.empty) {
+                        const batch = writeBatch(db);
+                        studentsSnap.forEach((docSnap) => {
+                            batch.update(docSnap.ref, {
+                                imageBase64: "",
+                                typedAnswerText: ""
+                            });
+                        });
+                        await batch.commit();
+                    }
+                }
+
+                const qRef = doc(db, "settings", "currentQuestion");
+                await setDoc(qRef, {
+                    questionText: qText,
+                    questionImage: currentQuestionImageBase64 || "",
+                    answerText: ansText,
+                    answerImage: currentAnswerImageBase64 || "",
+                    isDispatched: isDispatched,
+                    dispatchSessionId: isDispatched ? Date.now() : null,
+                    timerEndTime: 0,
+                    updatedAt: serverTimestamp()
+                }, { merge: true });
+
+                if (isDispatched) {
+                    alert("已成功派送題目！已自動清除全班學生原先的舊答案。\n（若需倒數計時，請設定秒數後按「⏱️ 開始倒數計時」）");
+                } else {
+                    alert("已停止派送！學生端已重置為「專心上課，別打瞌睡」提示畫面。");
+                }
+            } catch (error) {
+                console.error("切換派送狀態失敗:", error);
+                alert("操作失敗：" + error.message);
+            }
+        };
+
+        window.startManualCountdown = async function() {
+            getAudioContext();
+
+            if (!window.isDispatched) {
+                alert("請先派送題目給學生，再啟動倒數計時！");
+                return;
+            }
+
+            const timerSecInput = parseInt(document.getElementById('teacherTimerSec').value, 10) || 0;
+            if (timerSecInput <= 0) {
+                alert("請輸入大於 0 的倒數秒數！");
+                return;
+            }
+
+            try {
+                const timerEndTime = Date.now() + (timerSecInput * 1000);
+                const qRef = doc(db, "settings", "currentQuestion");
+                await setDoc(qRef, {
+                    timerEndTime: timerEndTime,
+                    updatedAt: serverTimestamp()
+                }, { merge: true });
+            } catch (error) {
+                console.error("啟動倒數計時失敗:", error);
+                alert("啟動倒數失敗：" + error.message);
+            }
+        };
+
+        window.stopManualCountdown = async function() {
+            try {
+                const qRef = doc(db, "settings", "currentQuestion");
+                await setDoc(qRef, {
+                    timerEndTime: 0,
+                    updatedAt: serverTimestamp()
+                }, { merge: true });
+            } catch (error) {
+                console.error("停止倒數計時失敗:", error);
+                alert("停止倒數失敗：" + error.message);
+            }
+        };
+
+        // --- 學生登入與即時分數監聽 ---
+        window.studentLogin = async function() {
+            getAudioContext();
+
+            const seatNo = document.getElementById('loginSeatNo').value.trim();
+            const name = document.getElementById('loginName').value.trim();
+            const loginBtn = document.getElementById('loginBtn');
+
+            if (!seatNo || !name) {
+                alert('請輸入座號與姓名/暱稱！');
+                return;
+            }
+
+            loginBtn.disabled = true;
+            loginBtn.innerText = '登入中...';
+
+            try {
+                const studentRef = doc(db, "students", seatNo);
+                const docSnap = await getDoc(studentRef);
+
+                window.currentStudent = { seatNo, name };
+                submittedSessionId = null;
+
+                if (!docSnap.exists()) {
+                    await setDoc(studentRef, {
+                        seatNo: seatNo,
+                        studentName: name,
+                        score: 0,
+                        isHidden: false,
+                        updatedAt: serverTimestamp()
+                    });
+                } else {
+                    await setDoc(studentRef, {
+                        studentName: name,
+                        updatedAt: serverTimestamp()
+                    }, { merge: true });
+                }
+
+                document.getElementById('displayStudentInfo').innerText = `${seatNo} 號 ${name}`;
+                document.getElementById('loginCard').style.display = 'none';
+                document.getElementById('canvasArea').style.display = 'block';
+
+                if (studentDocUnsubscribe) studentDocUnsubscribe();
+                studentDocUnsubscribe = onSnapshot(studentRef, (snap) => {
+                    if (snap.exists()) {
+                        const sData = snap.data();
+                        const score = sData.score !== undefined ? sData.score : 0;
+                        const scoreEl = document.getElementById('displayStudentScore');
+                        if (scoreEl) scoreEl.innerText = score;
+                    }
+                });
+
+                initCanvas();
+            } catch (error) {
+                console.error("登入錯誤:", error);
+                alert("登入失敗：" + error.message);
+            } finally {
+                loginBtn.disabled = false;
+                loginBtn.innerText = '進入系統';
+            }
+        };
+
+        window.studentLogout = function() {
+            if (typeof window.exitFullscreenIfNeeded === 'function') {
+                window.exitFullscreenIfNeeded();
+            }
+            if (studentDocUnsubscribe) {
+                studentDocUnsubscribe();
+                studentDocUnsubscribe = null;
+            }
+            window.currentStudent = null;
+            submittedSessionId = null;
+            document.getElementById('loginCard').style.display = 'block';
+            document.getElementById('canvasArea').style.display = 'none';
+            document.getElementById('loginSeatNo').value = '';
+            document.getElementById('loginName').value = '';
+        };
+
+        // --- 畫布邏輯 (支援 8 種 Apple Pencil 風格筆刷、感壓/傾斜/速度模擬、橡皮擦與打字模式) ---
+        let canvas, ctx, isDrawing = false;
+        let isCanvasInitialized = false;
+
+        let currentMode = 'pen'; // 'pen' | 'eraser' | 'type'
+        let stampSymbol = null;  // 手寫模式下目前選取、待蓋印到畫布上的運算符號
+        let currentBrushType = 'monoline'; // marker, monoline, highlighter, pencil, crayon, fountain, watercolor, reed
+        let currentColor = '#000000';
+        let penWidth = 3;
+        let eraserWidth = 20;
+
+        // 筆觸軌跡紀錄 (用於鋼筆粗細變化、鉛筆素描、蠟筆顆粒、水彩暈染、蘆葦筆斜扁筆尖)
+        let lastPos = null;
+        let lastTime = 0;
+
+        // 色碼轉 RGB 輔助函式
+        function hexToRgb(hex) {
+            const clean = hex.replace('#', '');
+            const num = parseInt(clean, 16);
+            return {
+                r: (num >> 16) & 255,
+                g: (num >> 8) & 255,
+                b: num & 255
+            };
+        }
+
+        function initCanvas() {
+            canvas = document.getElementById('paintCanvas');
+            ctx = canvas.getContext('2d');
+
+            updateBrushStyle();
+
+            if (!isCanvasInitialized) {
+                // 使用 Pointer Events 以同時支援滑鼠、觸控與 Apple Pencil (含 pressure 筆壓與 tiltX/tiltY 傾斜)
+                canvas.addEventListener('pointerdown', startDrawing);
+                canvas.addEventListener('pointermove', draw);
+                canvas.addEventListener('pointerup', stopDrawing);
+                canvas.addEventListener('pointercancel', stopDrawing);
+                canvas.addEventListener('lostpointercapture', stopDrawing);
+                // 保險：手指/筆在畫布外放開時也能正確結束筆畫
+                window.addEventListener('pointerup', stopDrawing);
+                window.addEventListener('pointercancel', stopDrawing);
+
+                // iPad Safari：避免書寫時頁面捲動、長按選單、手勢縮放干擾
+                canvas.addEventListener('touchstart', (ev) => ev.preventDefault(), { passive: false });
+                canvas.addEventListener('touchmove', (ev) => ev.preventDefault(), { passive: false });
+                canvas.addEventListener('contextmenu', (ev) => ev.preventDefault());
+                canvas.addEventListener('gesturestart', (ev) => ev.preventDefault());
+                canvas.addEventListener('dragstart', (ev) => ev.preventDefault());
+                isCanvasInitialized = true;
+            }
+        }
+
+        function updateBrushStyle() {
+            const activeSize = currentMode === 'eraser' ? eraserWidth : penWidth;
+
+            const slider = document.getElementById('brushSizeSlider');
+            const sizeText = document.getElementById('brushSizeText');
+            const dot = document.getElementById('sizePreviewDot');
+
+            if (slider) {
+                slider.min = currentMode === 'eraser' ? 5 : 1;
+                slider.max = currentMode === 'eraser' ? 50 : 30;
+                slider.value = activeSize;
+            }
+            if (sizeText) sizeText.innerText = `${activeSize}px`;
+            if (dot) {
+                const visualSize = Math.min(24, Math.max(2, activeSize));
+                dot.style.width = `${visualSize}px`;
+                dot.style.height = `${visualSize}px`;
+                dot.style.backgroundColor = currentMode === 'eraser' ? '#aaaaaa' : currentColor;
+                dot.style.opacity = (currentMode === 'pen' && currentBrushType === 'highlighter') ? '0.45' : '1';
+                dot.style.borderRadius = (currentMode === 'pen' && currentBrushType === 'reed') ? '2px' : '50%';
+            }
+        }
+
+        window.selectBrushType = function(type) {
+            currentBrushType = type;
+            // 選擇螢光筆或馬克筆時若筆刷太細，自動調適到好書寫的預設粗細
+            if (type === 'highlighter' && penWidth < 12) {
+                penWidth = 16;
+            } else if (type === 'marker' && penWidth < 6) {
+                penWidth = 8;
+            } else if ((type === 'monoline' || type === 'pencil' || type === 'fountain') && penWidth > 12) {
+                penWidth = 3;
+            }
+            setTool('pen');
+        };
+
+        window.changeBrushSize = function(val) {
+            const size = parseInt(val, 10);
+            if (currentMode === 'eraser') {
+                eraserWidth = size;
+            } else {
+                penWidth = size;
+            }
+            updateBrushStyle();
+        };
+
+        window.setTool = function(mode) {
+            currentMode = mode;
+            clearStampSelection();
+            document.getElementById('btnPen').classList.toggle('active', mode === 'pen');
+            document.getElementById('btnEraser').classList.toggle('active', mode === 'eraser');
+            const btnType = document.getElementById('btnType');
+            if (btnType) btnType.classList.toggle('active', mode === 'type');
+
+            const canvasContainer = document.getElementById('canvasContainer');
+            const typingContainer = document.getElementById('typingContainer');
+            const sizeToolGroup = document.getElementById('sizeToolGroup');
+            const btnClear = document.getElementById('btnClearWork');
+            const hintText = document.getElementById('taskHintText');
+
+            if (mode === 'type') {
+                if (canvasContainer) canvasContainer.style.display = 'none';
+                if (typingContainer) typingContainer.style.display = 'block';
+                if (sizeToolGroup) sizeToolGroup.style.display = 'none';
+                if (btnClear) btnClear.innerText = '清除文字';
+                if (hintText) hintText.innerText = '請在下方輸入框打字寫出你的數學算式與答案：';
+                const typingInput = document.getElementById('studentTypingInput');
+                if (typingInput) {
+                    typingInput.style.color = currentColor;
+                    typingInput.focus();
+                }
+            } else {
+                if (canvasContainer) canvasContainer.style.display = '';
+                if (typingContainer) typingContainer.style.display = 'none';
+                if (sizeToolGroup) sizeToolGroup.style.display = 'flex';
+                if (btnClear) btnClear.innerText = '清除全畫布';
+                if (hintText) hintText.innerText = '請在下方畫布寫出你的數學算式與答案（也可切換「⌨️ 打字輸入」模式）：';
+                updateBrushStyle();
+            }
+        };
+
+        // --- 運算符號 (+ − × ÷ = > <) ---
+        function clearStampSelection() {
+            stampSymbol = null;
+            document.querySelectorAll('#studentSymbolBar .symbol-btn').forEach(b => b.classList.remove('active'));
+            const hint = document.getElementById('stampHint');
+            if (hint) { hint.style.display = 'none'; hint.innerText = ''; }
+            if (canvas) canvas.style.cursor = '';
+        }
+
+        window.useSymbol = function(sym) {
+            if (currentMode === 'type') {
+                // 打字模式：直接插入到輸入框游標處
+                insertSymbolToTextarea('studentTypingInput', sym);
+                return;
+            }
+            // 手寫模式：選取符號後，點畫布即可蓋上該符號；再點一次同按鈕取消
+            if (currentMode !== 'pen') setTool('pen');
+            if (stampSymbol === sym) {
+                clearStampSelection();
+                return;
+            }
+            clearStampSelection();
+            stampSymbol = sym;
+            document.querySelectorAll('#studentSymbolBar .symbol-btn').forEach(b => {
+                b.classList.toggle('active', b.dataset.symbol === sym);
+            });
+            const hint = document.getElementById('stampHint');
+            if (hint) {
+                hint.innerText = `點畫布放置「${sym}」（再點一次符號按鈕可取消）`;
+                hint.style.display = 'inline-block';
+            }
+            if (canvas) canvas.style.cursor = 'copy';
+        };
+
+        function stampSymbolAt(pos) {
+            if (!ctx || !stampSymbol) return;
+            const size = Math.min(160, Math.max(56, penWidth * 8));
+            ctx.save();
+            ctx.globalCompositeOperation = 'source-over';
+            ctx.globalAlpha = 1;
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = currentColor;
+            ctx.font = `bold ${size}px Arial, "Microsoft JhengHei", sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(stampSymbol, pos.x, pos.y);
+            ctx.restore();
+        }
+
+        window.selectColor = function(color, element) {
+            currentColor = color;
+            document.querySelectorAll('.color-btn').forEach(btn => btn.classList.remove('active'));
+            const customWrapper = document.getElementById('customColorWrapper');
+            if (customWrapper) customWrapper.classList.remove('active');
+            
+            element.classList.add('active');
+            if (currentMode === 'type') {
+                const typingInput = document.getElementById('studentTypingInput');
+                if (typingInput) typingInput.style.color = color;
+            } else {
+                setTool('pen');
+            }
+        };
+
+        window.selectCustomColor = function(color) {
+            currentColor = color;
+            document.querySelectorAll('.color-btn').forEach(btn => btn.classList.remove('active'));
+            const customWrapper = document.getElementById('customColorWrapper');
+            if (customWrapper) customWrapper.classList.add('active');
+            
+            if (currentMode === 'type') {
+                const typingInput = document.getElementById('studentTypingInput');
+                if (typingInput) typingInput.style.color = color;
+            } else {
+                setTool('pen');
+            }
+        };
+
+        // --- 全螢幕作答模式切換 (滿版延展) ---
+        let isSimulatedFullscreen = false;
+
+        function updateFullscreenBtnUI(isFull) {
+            const btn = document.getElementById('btnFullscreen');
+            const taskArea = document.getElementById('activeTaskArea');
+            if (!btn || !taskArea) return;
+
+            if (isFull) {
+                taskArea.classList.add('fullscreen-mode');
+                btn.innerHTML = '✖ 退出全螢幕';
+                btn.style.backgroundColor = '#6c757d';
+            } else {
+                taskArea.classList.remove('fullscreen-mode');
+                btn.innerHTML = '⛶ 全螢幕作答';
+                btn.style.backgroundColor = '#17a2b8';
+            }
+        }
+
+        window.toggleFullscreen = function() {
+            const taskArea = document.getElementById('activeTaskArea');
+            if (!taskArea) return;
+
+            const isCurrentlyFull = !!(document.fullscreenElement || document.webkitFullscreenElement || isSimulatedFullscreen);
+
+            if (!isCurrentlyFull) {
+                if (taskArea.requestFullscreen) {
+                    taskArea.requestFullscreen().catch(() => {
+                        isSimulatedFullscreen = true;
+                        updateFullscreenBtnUI(true);
+                    });
+                } else if (taskArea.webkitRequestFullscreen) {
+                    taskArea.webkitRequestFullscreen();
+                } else {
+                    isSimulatedFullscreen = true;
+                    updateFullscreenBtnUI(true);
+                }
+            } else {
+                window.exitFullscreenIfNeeded();
+            }
+        };
+
+        window.exitFullscreenIfNeeded = function() {
+            if (document.fullscreenElement) {
+                document.exitFullscreen().catch(() => {});
+            } else if (document.webkitFullscreenElement) {
+                document.webkitExitFullscreen();
+            }
+            isSimulatedFullscreen = false;
+            updateFullscreenBtnUI(false);
+        };
+
+        document.addEventListener('fullscreenchange', () => {
+            const isFull = !!document.fullscreenElement;
+            if (!isFull) isSimulatedFullscreen = false;
+            updateFullscreenBtnUI(isFull);
+        });
+        document.addEventListener('webkitfullscreenchange', () => {
+            const isFull = !!document.webkitFullscreenElement;
+            if (!isFull) isSimulatedFullscreen = false;
+            updateFullscreenBtnUI(isFull);
+        });
+
+        // ================= iPad / Apple Pencil 流暢書寫核心 =================
+        // 1) 快取畫布位置，避免每個 move 事件都強制重排 (getBoundingClientRect)
+        // 2) 使用 getCoalescedEvents 取得 Apple Pencil 高頻取樣點 (240Hz)
+        // 3) 以「中點二次貝茲曲線」平滑筆跡，消除折線稜角
+        // 4) 手掌防誤觸：偵測到 Apple Pencil 後，暫時忽略手指/手掌觸控
+        // 5) 單一指標追蹤 (activePointerId)，避免多點觸控造成斷線或亂畫
+        let activePointerId = null;
+        let lastRaw = null;          // 最後一個原始取樣點
+        let lastMid = null;          // 最後一個中點 (平滑曲線的起點)
+        let lastEventTime = 0;
+        let penLastSeen = -Infinity; // 最近一次偵測到 Apple Pencil 的時間
+        let canvasRect = null, canvasScaleX = 1, canvasScaleY = 1;
+        let fountainWidth = null;    // 鋼筆線寬低通濾波，避免粗細忽大忽小
+        const PALM_REJECT_MS = 120000;
+
+        function updateCanvasMetrics() {
+            canvasRect = canvas.getBoundingClientRect();
+            canvasScaleX = canvas.width / (canvasRect.width || 1);
+            canvasScaleY = canvas.height / (canvasRect.height || 1);
+        }
+
+        function makePoint(e) {
+            return {
+                x: (e.clientX - canvasRect.left) * canvasScaleX,
+                y: (e.clientY - canvasRect.top) * canvasScaleY,
+                pressure: (e.pointerType === 'pen' && e.pressure > 0) ? e.pressure : 0.5,
+                tiltX: e.tiltX || 0,
+                tiltY: e.tiltY || 0,
+                pointerType: e.pointerType || 'mouse'
+            };
+        }
+
+        function getPointerData(e) {
+            updateCanvasMetrics();
+            return makePoint(e);
+        }
+
+        function startDrawing(e) {
+            const nowTs = performance.now();
+            if (e.pointerType === 'pen') penLastSeen = nowTs;
+
+            // 手掌防誤觸：使用 Apple Pencil 期間，忽略手指/手掌觸控
+            if (e.pointerType === 'touch' && (nowTs - penLastSeen) < PALM_REJECT_MS) {
+                e.preventDefault();
+                return;
+            }
+            if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+            // 已選取運算符號時，點擊畫布即蓋上符號，不進行畫線
+            if (stampSymbol && currentMode === 'pen') {
+                stampSymbolAt(getPointerData(e));
+                e.preventDefault();
+                return;
+            }
+
+            // 已有筆畫進行中：Apple Pencil 優先，其他指標一律忽略
+            if (isDrawing) {
+                if (e.pointerId === activePointerId) return;
+                if (e.pointerType === 'pen') {
+                    finishStroke();
+                } else {
+                    e.preventDefault();
+                    return;
+                }
+            }
+
+            isDrawing = true;
+            activePointerId = e.pointerId;
+            if (canvas.setPointerCapture && e.pointerId !== undefined) {
+                try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+            }
+
+            updateCanvasMetrics();
+            const pos = makePoint(e);
+            lastRaw = pos;
+            lastMid = pos;
+            lastPos = pos;
+            lastEventTime = e.timeStamp;
+            fountainWidth = null;
+
+            // 點擊單點時也能留下對應筆刷的筆跡
+            renderBrushSegment(pos, pos, 0);
+            e.preventDefault();
+        }
+
+        function draw(e) {
+            if (!isDrawing || e.pointerId !== activePointerId) return;
+            if (e.pointerType === 'pen') penLastSeen = performance.now();
+
+            // 一次取得這個影格內所有高頻取樣點 (Apple Pencil 可達 240Hz)
+            let list = null;
+            if (typeof e.getCoalescedEvents === 'function') {
+                list = e.getCoalescedEvents();
+            }
+            if (!list || list.length === 0) list = [e];
+
+            for (let i = 0; i < list.length; i++) {
+                addStrokePoint(makePoint(list[i]), list[i].timeStamp || e.timeStamp);
+            }
+            e.preventDefault();
+        }
+
+        function addStrokePoint(q, t) {
+            if (!lastRaw) return;
+            const d = Math.hypot(q.x - lastRaw.x, q.y - lastRaw.y);
+            if (d < 0.4) return; // 過濾微小抖動
+
+            const dt = Math.max(1, t - lastEventTime);
+            const newMid = {
+                x: (lastRaw.x + q.x) / 2,
+                y: (lastRaw.y + q.y) / 2,
+                pressure: q.pressure, tiltX: q.tiltX, tiltY: q.tiltY, pointerType: q.pointerType
+            };
+
+            drawSmoothCurve(lastMid, lastRaw, newMid, dt);
+
+            lastRaw = q;
+            lastMid = newMid;
+            lastPos = q;
+            lastEventTime = t;
+        }
+
+        // 沿著「中點 → 控制點 → 中點」的二次貝茲曲線繪製
+        function drawSmoothCurve(m0, c, m1, dt) {
+            const simpleBrush = currentMode === 'eraser' ||
+                currentBrushType === 'monoline' ||
+                currentBrushType === 'marker' ||
+                currentBrushType === 'highlighter';
+
+            if (simpleBrush) {
+                // 單線筆/馬克筆/螢光筆/橡皮擦：直接畫一段曲線，最平滑也最省效能
+                renderBrushSegment(m0, m1, dt, c);
+                return;
+            }
+
+            // 其他質感筆刷：把曲線切成短線段，逐段套用原本的筆刷效果
+            const len = Math.hypot(c.x - m0.x, c.y - m0.y) + Math.hypot(m1.x - c.x, m1.y - c.y);
+            const n = Math.max(1, Math.ceil(len / 3));
+            let prev = m0;
+            for (let i = 1; i <= n; i++) {
+                const t = i / n;
+                const a = (1 - t) * (1 - t), b = 2 * (1 - t) * t, cc = t * t;
+                const pt = {
+                    x: a * m0.x + b * c.x + cc * m1.x,
+                    y: a * m0.y + b * c.y + cc * m1.y,
+                    pressure: m1.pressure, tiltX: m1.tiltX, tiltY: m1.tiltY, pointerType: m1.pointerType
+                };
+                renderBrushSegment(prev, pt, dt / n);
+                prev = pt;
+            }
+        }
+
+        // 結束筆畫：補畫最後一小段，讓筆尖停在實際抬筆位置
+        function finishStroke() {
+            if (isDrawing && lastRaw && lastMid) {
+                const end = lastRaw;
+                if (Math.hypot(end.x - lastMid.x, end.y - lastMid.y) > 0.3) {
+                    const ctrl = { x: (lastMid.x + end.x) / 2, y: (lastMid.y + end.y) / 2 };
+                    drawSmoothCurve(lastMid, ctrl, end, 8);
+                }
+            }
+            if (canvas && activePointerId !== null && canvas.releasePointerCapture) {
+                try { canvas.releasePointerCapture(activePointerId); } catch (_) {}
+            }
+            isDrawing = false;
+            activePointerId = null;
+            lastRaw = null;
+            lastMid = null;
+            lastPos = null;
+            fountainWidth = null;
+        }
+
+        function stopDrawing(e) {
+            if (!isDrawing) return;
+            if (e && e.pointerId !== undefined && e.pointerId !== activePointerId) return;
+            finishStroke();
+        }
+
+        // 水彩筆刷預先繪製好的暈染貼圖 (避免每一步都重建漸層，書寫更順)
+        const watercolorSpriteCache = {};
+        function getWatercolorSprite(rgb, baseR) {
+            const key = `${rgb.r},${rgb.g},${rgb.b},${baseR.toFixed(1)}`;
+            if (watercolorSpriteCache[key]) return watercolorSpriteCache[key];
+            if (Object.keys(watercolorSpriteCache).length > 80) {
+                for (const k in watercolorSpriteCache) delete watercolorSpriteCache[k];
+            }
+            const size = Math.ceil(baseR) * 2 + 2;
+            const sc = document.createElement('canvas');
+            sc.width = size;
+            sc.height = size;
+            const sctx = sc.getContext('2d');
+            const mid = size / 2;
+            const grad = sctx.createRadialGradient(mid, mid, baseR * 0.1, mid, mid, baseR);
+            grad.addColorStop(0, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.14)`);
+            grad.addColorStop(0.7, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.08)`);
+            grad.addColorStop(1, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0)`);
+            sctx.fillStyle = grad;
+            sctx.beginPath();
+            sctx.arc(mid, mid, baseR, 0, Math.PI * 2);
+            sctx.fill();
+            const sprite = { canvas: sc, half: mid };
+            watercolorSpriteCache[key] = sprite;
+            return sprite;
+        }
+
+        // 依據 8 種筆刷與橡皮擦渲染線段 (ctrl 有值時，以二次曲線連接 p1 → p2)
+        function renderBrushSegment(p1, p2, dt, ctrl) {
+            if (!ctx) return;
+            ctx.save();
+
+            const tracePath = () => {
+                ctx.beginPath();
+                ctx.moveTo(p1.x, p1.y);
+                if (ctrl) ctx.quadraticCurveTo(ctrl.x, ctrl.y, p2.x, p2.y);
+                else ctx.lineTo(p2.x, p2.y);
+            };
+
+            // 1. 橡皮擦模式
+            if (currentMode === 'eraser') {
+                ctx.globalCompositeOperation = 'source-over';
+                ctx.globalAlpha = 1.0;
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = eraserWidth;
+                tracePath();
+                ctx.stroke();
+                ctx.restore();
+                return;
+            }
+
+            const rgb = hexToRgb(currentColor);
+            const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+            const speed = dt > 0 ? dist / dt : 0; // px/ms
+
+            switch (currentBrushType) {
+                // 1. 馬克筆（Marker）：線條飽和、粗細均勻，適合書寫標題或畫重點
+                case 'marker': {
+                    ctx.globalAlpha = 0.92;
+                    ctx.lineCap = 'round';
+                    ctx.lineJoin = 'round';
+                    ctx.strokeStyle = currentColor;
+                    ctx.lineWidth = penWidth * 1.4;
+                    tracePath();
+                    ctx.stroke();
+                    break;
+                }
+
+                // 2. 單線筆 / 原子筆（Monoline / Pen）：滑順且無筆壓粗細變化的實線筆刷
+                case 'monoline': {
+                    ctx.globalAlpha = 1.0;
+                    ctx.lineCap = 'round';
+                    ctx.lineJoin = 'round';
+                    ctx.strokeStyle = currentColor;
+                    ctx.lineWidth = penWidth;
+                    tracePath();
+                    ctx.stroke();
+                    break;
+                }
+
+                // 3. 螢光筆（Highlighter）：半透明筆觸，適合標記重點而不遮蓋底層文字
+                case 'highlighter': {
+                    ctx.globalCompositeOperation = 'multiply';
+                    ctx.globalAlpha = 0.22;
+                    ctx.lineCap = 'butt';
+                    ctx.lineJoin = 'miter';
+                    ctx.strokeStyle = currentColor;
+                    ctx.lineWidth = Math.max(12, penWidth * 2.2);
+                    tracePath();
+                    ctx.stroke();
+                    break;
+                }
+
+                // 4. 鉛筆（Pencil）：具備素描質感，支援 Apple Pencil 傾斜陰影效果
+                case 'pencil': {
+                    const tiltMag = Math.hypot(p2.tiltX, p2.tiltY); // 0 ~ 90 度
+                    const isTilted = tiltMag > 25;
+                    const widthFactor = isTilted ? (1 + (tiltMag - 25) / 20) : 1;
+                    const steps = Math.max(1, Math.ceil(dist));
+
+                    ctx.fillStyle = currentColor;
+                    for (let i = 0; i <= steps; i++) {
+                        const t = i / steps;
+                        const cx = p1.x + (p2.x - p1.x) * t;
+                        const cy = p1.y + (p2.y - p1.y) * t;
+                        const spread = penWidth * widthFactor;
+                        const dots = isTilted ? Math.ceil(spread * 1.8) : Math.max(3, Math.ceil(spread));
+
+                        for (let j = 0; j < dots; j++) {
+                            const angle = Math.random() * Math.PI * 2;
+                            const radius = Math.random() * spread * 0.55;
+                            const gx = cx + Math.cos(angle) * radius;
+                            const gy = cy + Math.sin(angle) * radius;
+                            ctx.globalAlpha = (isTilted ? 0.18 : 0.42) * (0.4 + Math.random() * 0.6);
+                            ctx.fillRect(gx, gy, 1.3, 1.3);
+                        }
+                    }
+                    break;
+                }
+
+                // 5. 蠟筆（Crayon）：帶有顆粒紋理的手繪質感筆刷
+                case 'crayon': {
+                    const steps = Math.max(1, Math.ceil(dist / 1.5));
+                    const radius = penWidth * 1.15;
+                    ctx.fillStyle = currentColor;
+
+                    for (let i = 0; i <= steps; i++) {
+                        const t = i / steps;
+                        const cx = p1.x + (p2.x - p1.x) * t;
+                        const cy = p1.y + (p2.y - p1.y) * t;
+                        const grainCount = Math.max(8, Math.floor(radius * 3));
+
+                        for (let g = 0; g < grainCount; g++) {
+                            const ox = (Math.random() - 0.5) * radius * 2;
+                            const oy = (Math.random() - 0.5) * radius * 2;
+                            if (ox * ox + oy * oy <= radius * radius) {
+                                ctx.globalAlpha = 0.25 + Math.random() * 0.55;
+                                const grainSize = 1 + Math.random() * 1.8;
+                                ctx.fillRect(cx + ox, cy + oy, grainSize, grainSize);
+                            }
+                        }
+                    }
+                    break;
+                }
+
+                // 6. 鋼筆（Fountain Pen）：會隨書寫速度與角度產生粗細變化，適合練字或書法風格
+                case 'fountain': {
+                    // 速度越快筆畫越細，速度越慢或筆壓越大筆畫越粗
+                    const speedFactor = Math.max(0.35, Math.min(1.65, 1.35 - speed * 0.35));
+                    const pressureFactor = p2.pointerType === 'pen' ? (0.5 + p2.pressure * 1.2) : 1.0;
+                    const angle = Math.atan2(p2.y - p1.y, p2.x - p1.x);
+                    // 撇捺垂直方向較粗、橫畫較細的書法角度變化
+                    const angleFactor = 0.75 + 0.45 * Math.abs(Math.sin(angle - Math.PI / 6));
+
+                    const targetWidth = Math.max(1, penWidth * speedFactor * pressureFactor * angleFactor);
+                    // 低通濾波：線寬漸變，不會一段粗一段細
+                    fountainWidth = (fountainWidth === null) ? targetWidth : (fountainWidth * 0.7 + targetWidth * 0.3);
+
+                    ctx.globalAlpha = 1.0;
+                    ctx.lineCap = 'round';
+                    ctx.lineJoin = 'round';
+                    ctx.strokeStyle = currentColor;
+                    ctx.lineWidth = Math.max(1, fountainWidth);
+                    tracePath();
+                    ctx.stroke();
+                    break;
+                }
+
+                // 7. 水彩筆（Watercolor）：具備水彩暈染與混色效果的筆刷
+                case 'watercolor': {
+                    const steps = Math.max(1, Math.ceil(dist / 3));
+                    const baseR = penWidth * 1.8;
+                    const sprite = getWatercolorSprite(rgb, baseR);
+
+                    for (let i = 0; i <= steps; i++) {
+                        const t = i / steps;
+                        const cx = p1.x + (p2.x - p1.x) * t;
+                        const cy = p1.y + (p2.y - p1.y) * t;
+                        ctx.drawImage(sprite.canvas, cx - sprite.half, cy - sprite.half);
+                    }
+                    break;
+                }
+
+                // 8. 蘆葦筆（Reed Pen）：筆尖呈斜扁狀，能寫出類似傳統書法或平頭筆的筆觸
+                case 'reed': {
+                    const nibWidth = Math.max(6, penWidth * 2.2);
+                    const nibAngle = -Math.PI / 4; // 45度斜扁筆尖
+                    const dx = Math.cos(nibAngle) * (nibWidth / 2);
+                    const dy = Math.sin(nibAngle) * (nibWidth / 2);
+
+                    ctx.globalAlpha = 0.96;
+                    ctx.fillStyle = currentColor;
+                    ctx.strokeStyle = currentColor;
+                    ctx.lineWidth = 1.5;
+
+                    // 以斜扁平頭掃過起點與終點形成四邊形筆觸
+                    ctx.beginPath();
+                    ctx.moveTo(p1.x - dx, p1.y - dy);
+                    ctx.lineTo(p1.x + dx, p1.y + dy);
+                    ctx.lineTo(p2.x + dx, p2.y + dy);
+                    ctx.lineTo(p2.x - dx, p2.y - dy);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+                    break;
+                }
+            }
+
+            ctx.restore();
+        }
+
+        window.clearCanvas = function() {
+            if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+        };
+
+        window.clearTyping = function() {
+            const typingInput = document.getElementById('studentTypingInput');
+            if (typingInput) {
+                typingInput.value = '';
+                updateStudentTypingPreview();
+            }
+        };
+
+        window.clearCurrentWork = function() {
+            if (currentMode === 'type') {
+                window.clearTyping();
+            } else {
+                window.clearCanvas();
+            }
+        };
+
+        window.clearAllStudentInputs = function() {
+            window.clearCanvas();
+            window.clearTyping();
+        };
+
+        // 直接使用原生 Canvas 2D 同步繪製打字算式（支援真假分數與帶分數上下橫線排版），保證不卡住
+        function renderTypingToImageBase64(text, color) {
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = 1200;
+            tempCanvas.height = 600;
+            const tCtx = tempCanvas.getContext('2d');
+
+            tCtx.fillStyle = '#ffffff';
+            tCtx.fillRect(0, 0, 1200, 600);
+
+            const inkColor = color || '#000000';
+            tCtx.fillStyle = inkColor;
+            tCtx.strokeStyle = inkColor;
+
+            const fontSize = 42;
+            const fracFontSize = 26;
+            const mainFont = `bold ${fontSize}px Arial, "Microsoft JhengHei", sans-serif`;
+            const fracFont = `bold ${fracFontSize}px Arial, sans-serif`;
+
+            // 將單行算式拆解為一般文字、帶分數與真假分數 Token
+            function tokenizeLine(lineStr) {
+                const tokens = [];
+                const regex = /([0-9]+|[一二三四五六七八九十]+)\s*又\s*([0-9]+|[一二三四五六七八九十]+)\s*分之\s*([0-9]+|[一二三四五六七八九十]+)|([0-9]+|[一二三四五六七八九十]+)\s*又\s*(\d+)\/(\d+)|(\d+)\s*[\s_\-]\s*(\d+)\/(\d+)|([0-9]+|[一二三四五六七八九十]+)\s*分之\s*([0-9]+|[一二三四五六七八九十]+)|(\d+)\/(\d+)/g;
+
+                let lastIndex = 0;
+                let match;
+                while ((match = regex.exec(lineStr)) !== null) {
+                    if (match.index > lastIndex) {
+                        tokens.push({ type: 'text', value: lineStr.slice(lastIndex, match.index) });
+                    }
+                    if (match[1] !== undefined) {
+                        tokens.push({ type: 'mixed', whole: String(chineseToNum(match[1])), num: String(chineseToNum(match[3])), den: String(chineseToNum(match[2])) });
+                    } else if (match[4] !== undefined) {
+                        tokens.push({ type: 'mixed', whole: String(chineseToNum(match[4])), num: match[5], den: match[6] });
+                    } else if (match[7] !== undefined) {
+                        tokens.push({ type: 'mixed', whole: match[7], num: match[8], den: match[9] });
+                    } else if (match[10] !== undefined) {
+                        tokens.push({ type: 'frac', num: String(chineseToNum(match[11])), den: String(chineseToNum(match[10])) });
+                    } else if (match[12] !== undefined) {
+                        tokens.push({ type: 'frac', num: match[12], den: match[13] });
+                    }
+                    lastIndex = regex.lastIndex;
+                }
+                if (lastIndex < lineStr.length) {
+                    tokens.push({ type: 'text', value: lineStr.slice(lastIndex) });
+                }
+                return tokens;
+            }
+
+            const lines = text.split('\n');
+            const paddingX = 50;
+            const maxX = 1150;
+            const lineHeight = 88;
+            let cursorY = 75;
+
+            lines.forEach((rawLine) => {
+                if (cursorY > 560) return;
+                let cursorX = paddingX;
+                const tokens = tokenizeLine(rawLine);
+
+                tokens.forEach((tok) => {
+                    if (cursorY > 560) return;
+
+                    if (tok.type === 'text') {
+                        const cleanText = tok.value.replace(/除以/g, ' ÷ ').replace(/乘以/g, ' × ');
+                        tCtx.font = mainFont;
+                        tCtx.textBaseline = 'middle';
+                        for (const ch of cleanText) {
+                            const w = tCtx.measureText(ch).width;
+                            if (cursorX + w > maxX) {
+                                cursorX = paddingX;
+                                cursorY += lineHeight;
+                                if (cursorY > 560) return;
+                            }
+                            tCtx.fillText(ch, cursorX, cursorY);
+                            cursorX += w;
+                        }
+                    } else {
+                        tCtx.font = mainFont;
+                        const wholeW = tok.type === 'mixed' ? tCtx.measureText(tok.whole).width + 4 : 0;
+
+                        tCtx.font = fracFont;
+                        const numW = tCtx.measureText(tok.num).width;
+                        const denW = tCtx.measureText(tok.den).width;
+                        const fracW = Math.max(numW, denW) + 14;
+                        const totalW = wholeW + fracW + 6;
+
+                        if (cursorX + totalW > maxX) {
+                            cursorX = paddingX;
+                            cursorY += lineHeight;
+                            if (cursorY > 560) return;
+                        }
+
+                        if (tok.type === 'mixed') {
+                            tCtx.font = mainFont;
+                            tCtx.textBaseline = 'middle';
+                            tCtx.fillText(tok.whole, cursorX, cursorY);
+                            cursorX += wholeW;
+                        }
+
+                        const centerX = cursorX + fracW / 2;
+                        tCtx.font = fracFont;
+                        tCtx.textBaseline = 'alphabetic';
+                        tCtx.fillText(tok.num, centerX - numW / 2, cursorY - 7);
+
+                        tCtx.lineWidth = 3;
+                        tCtx.beginPath();
+                        tCtx.moveTo(cursorX + 3, cursorY);
+                        tCtx.lineTo(cursorX + fracW - 3, cursorY);
+                        tCtx.stroke();
+
+                        tCtx.textBaseline = 'top';
+                        tCtx.fillText(tok.den, centerX - denW / 2, cursorY + 7);
+
+                        cursorX += fracW + 6;
+                    }
+                });
+
+                cursorY += lineHeight;
+            });
+
+            return tempCanvas.toDataURL('image/png');
+        }
+
+        // --- 提交作品至 Firestore (同時支援手寫畫布與打字算式，提交後進入專心上課畫面) ---
+        window.submitCanvas = async function() {
+            if (!window.currentStudent) return;
+            const submitBtn = document.getElementById('submitBtn');
+            submitBtn.disabled = true;
+            submitBtn.innerText = '提交中...';
+
+            try {
+                let imageBase64 = '';
+                let typedAnswerText = '';
+
+                if (currentMode === 'type') {
+                    const typingInput = document.getElementById('studentTypingInput');
+                    typedAnswerText = typingInput ? typingInput.value.trim() : '';
+                    if (!typedAnswerText) {
+                        alert('請先輸入算式或答案再提交！');
+                        return;
+                    }
+                    imageBase64 = renderTypingToImageBase64(typedAnswerText, currentColor);
+                } else {
+                    imageBase64 = canvas.toDataURL('image/png');
+                }
+
+                const studentRef = doc(db, "students", window.currentStudent.seatNo);
+
+                await setDoc(studentRef, {
+                    seatNo: window.currentStudent.seatNo,
+                    studentName: window.currentStudent.name,
+                    imageBase64: imageBase64,
+                    typedAnswerText: typedAnswerText,
+                    updatedAt: serverTimestamp()
+                }, { merge: true });
+
+                // 標記此題次已提交並切換至「專心上課」畫面
+                submittedSessionId = currentDispatchSessionId;
+                window.clearAllStudentInputs();
+                handleSyncTimer(0);
+                window.enterRestNoticeView();
+
+                alert('算式提交成功！');
+            } catch (error) {
+                console.error("提交失敗:", error);
+                alert("提交失敗：" + error.message);
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.innerText = '提交算式';
+            }
+        };
+
+        // --- 教師端：加減分功能 ---
+        window.adjustScore = async function(seatNo, delta) {
+            const studentRef = doc(db, "students", seatNo);
+            await updateDoc(studentRef, {
+                score: increment(delta)
+            });
+        };
+
+        // --- 教師端：隱藏 / 取消隱藏個別學生 ---
+        window.toggleHideStudent = async function(seatNo, currentHiddenState) {
+            try {
+                const studentRef = doc(db, "students", seatNo);
+                await updateDoc(studentRef, {
+                    isHidden: !currentHiddenState
+                });
+            } catch (error) {
+                console.error("切換隱藏狀態失敗:", error);
+                alert("操作失敗：" + error.message);
+            }
+        };
+
+        // --- 教師端：切換是否顯示已隱藏的學生卡片 ---
+        window.toggleShowHiddenStudents = function() {
+            window.showHiddenStudents = !window.showHiddenStudents;
+            if (window.renderTeacherCards && window.lastStudentSnapshot) {
+                window.renderTeacherCards(window.lastStudentSnapshot);
+            }
+        };
+
+        // --- 教師端：匯出全班學生分數 CSV ---
+        window.exportStudentScores = function() {
+            if (!window.lastStudentSnapshot || window.lastStudentSnapshot.empty) {
+                alert("目前沒有學生資料可以匯出！");
+                return;
+            }
+
+            let students = [];
+            window.lastStudentSnapshot.forEach((docSnap) => {
+                students.push(docSnap.data());
+            });
+
+            students = sortStudentsBySeatNo(students);
+
+            let csvRows = ["座號,姓名,分數,狀態,最後更新時間"];
+            students.forEach((s) => {
+                const seatNo = `"${String(s.seatNo || '').replace(/"/g, '""')}"`;
+                const name = `"${String(s.studentName || '').replace(/"/g, '""')}"`;
+                const score = s.score !== undefined ? s.score : 0;
+                const status = s.isHidden ? "已隱藏" : "正常";
+                const timeStr = s.updatedAt ? new Date(s.updatedAt.seconds * 1000).toLocaleString('zh-TW', { hour12: false }) : "剛登入";
+                csvRows.push(`${seatNo},${name},${score},"${status}","${timeStr}"`);
+            });
+
+            const csvContent = "\uFEFF" + csvRows.join("\n");
+            const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+            const url = URL.createObjectURL(blob);
+
+            const now = new Date();
+            const dateStr = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`;
+
+            const link = document.createElement("a");
+            link.setAttribute("href", url);
+            link.setAttribute("download", `學生分數紀錄_${dateStr}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+        };
+
+        // --- 教師端：刪除特定學生 ---
+        window.deleteStudent = async function(seatNo, studentName) {
+            if (confirm(`確定要刪除「${seatNo} 號 ${studentName}」的資料與分數嗎？`)) {
+                try {
+                    await deleteDoc(doc(db, "students", seatNo));
+                } catch (error) {
+                    console.error("刪除失敗:", error);
+                    alert("刪除失敗：" + error.message);
+                }
+            }
+        };
+
+        // --- 教師端：清空全班學生資料 ---
+        window.deleteAllStudents = async function() {
+            if (confirm("⚠️ 確定要清空全班所有學生的記錄、畫布算式與分數嗎？\n此動作將無法復原！")) {
+                try {
+                    const querySnapshot = await getDocs(collection(db, "students"));
+                    if (querySnapshot.empty) {
+                        alert("目前沒有任何學生資料可以清空。");
+                        return;
+                    }
+
+                    const batch = writeBatch(db);
+                    querySnapshot.forEach((docSnap) => {
+                        batch.delete(docSnap.ref);
+                    });
+
+                    await batch.commit();
+                    alert("全班學生資料已成功清空！");
+                } catch (error) {
+                    console.error("清空全班資料失敗:", error);
+                    alert("清空失敗：" + error.message);
+                }
+            }
+        };
+
+        // --- 教師端：渲染學生卡片列表 ---
+        window.renderTeacherCards = function(snapshot) {
+            const container = document.getElementById('submissionContainer');
+            if (!container) return;
+            container.innerHTML = '';
+
+            if (snapshot.empty) {
+                const countEl = document.getElementById('hiddenStudentCount');
+                if (countEl) countEl.innerText = '0';
+                container.innerHTML = '<p>目前尚無學生登入記錄。</p>';
+                return;
+            }
+
+            let allStudents = [];
+            let hiddenCount = 0;
+
+            snapshot.forEach((docSnap) => {
+                const data = docSnap.data();
+                if (data.isHidden) hiddenCount++;
+                allStudents.push(data);
+            });
+
+            const countEl = document.getElementById('hiddenStudentCount');
+            if (countEl) countEl.innerText = hiddenCount;
+            const toggleBtn = document.getElementById('btnToggleShowHidden');
+
+            if (toggleBtn) {
+                toggleBtn.style.backgroundColor = window.showHiddenStudents ? '#17a2b8' : '#e9ecef';
+                toggleBtn.style.color = window.showHiddenStudents ? '#fff' : '#000';
+            }
+
+            allStudents = sortStudentsBySeatNo(allStudents);
+
+            const visibleStudents = window.showHiddenStudents
+                ? allStudents
+                : allStudents.filter(s => !s.isHidden);
+
+            if (visibleStudents.length === 0) {
+                container.innerHTML = `<p>目前顯示中的學生為 0 位（另有 ${hiddenCount} 位已隱藏，可點擊上方「顯示已隱藏」檢視）。</p>`;
+                return;
+            }
+
+            visibleStudents.forEach((data) => {
+                const score = data.score || 0;
+                const isHidden = !!data.isHidden;
+                const timeString = data.updatedAt ? new Date(data.updatedAt.seconds * 1000).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : '剛登入';
+                
+                let imgHtml = '';
+                if (data.imageBase64) {
+                    if (window.isDispatched) {
+                        imgHtml = `<div class="thumbnail" style="display:flex;align-items:center;justify-content:center;color:#28a745;font-size:11px;font-weight:bold;background:#e8f5e9;text-align:center;line-height:1.3;">🔒 已提交<br>(答案隱藏中)</div>`;
+                    } else {
+                        imgHtml = `<img class="thumbnail" src="${data.imageBase64}" onclick="openModal('${data.imageBase64}')" title="點擊放大檢視">`;
+                    }
+                } else {
+                    imgHtml = `<div class="thumbnail" style="display:flex;align-items:center;justify-content:center;color:#999;font-size:11px;">未提交</div>`;
+                }
+
+                const card = document.createElement('div');
+                card.className = 'card' + (isHidden ? ' hidden-student-card' : '');
+                card.innerHTML = `
+                    <div class="card-actions">
+                        <button class="btn-card-action btn-hide-student" onclick="toggleHideStudent('${data.seatNo}', ${isHidden})" title="${isHidden ? '取消隱藏此學生' : '隱藏此學生帳號'}">${isHidden ? '👁️' : '🙈'}</button>
+                        <button class="btn-card-action btn-delete-student" onclick="deleteStudent('${data.seatNo}', '${data.studentName}')" title="刪除此學生資料">✖</button>
+                    </div>
+                    <div class="card-header">
+                        <strong>${data.studentName} ${isHidden ? '<small style="color:#888;">(已隱藏)</small>' : ''}</strong>
+                        <span style="color:#007bff; font-weight:bold;">${data.seatNo} 號</span>
+                    </div>
+                    <div class="card-body">
+                        ${imgHtml}
+                        <div class="score-control">
+                            <button class="btn-score" onclick="adjustScore('${data.seatNo}', 1)">+</button>
+                            <span class="score-display">${score}</span>
+                            <button class="btn-score" onclick="adjustScore('${data.seatNo}', -1)">-</button>
+                        </div>
+                    </div>
+                    <div style="margin-top:6px; font-size:11px; color:#888; text-align:right;">
+                        更新：${timeString}
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        };
+
+        let isTeacherLoaded = false;
+        window.initTeacherView = function() {
+            if (isTeacherLoaded) return;
+            isTeacherLoaded = true;
+
+            const container = document.getElementById('submissionContainer');
+            const q = query(collection(db, "students"), orderBy("seatNo", "asc"));
+
+            onSnapshot(q, (snapshot) => {
+                window.lastStudentSnapshot = snapshot;
+                window.renderTeacherCards(snapshot);
+            }, (error) => {
+                console.error("即時監聽錯誤：", error);
+                container.innerHTML = `<p style="color:red;">資料載入失敗：${error.message}</p>`;
+            });
+        };
+    </script>
+
+    <!-- UI 切換與驗證腳本 -->
+    <script>
+        let isTeacherAuthenticated = false;
+
+        function switchRole(role) {
+            const studentSection = document.getElementById('studentSection');
+            const teacherSection = document.getElementById('teacherSection');
+            const btnStudent = document.getElementById('btnStudent');
+            const btnTeacher = document.getElementById('btnTeacher');
+
+            if (role === 'student') {
+                studentSection.classList.add('active');
+                teacherSection.classList.remove('active');
+                btnStudent.classList.add('active');
+                btnTeacher.classList.remove('active');
+            } else if (role === 'teacher') {
+                if (isTeacherAuthenticated) {
+                    showTeacherSection();
+                } else {
+                    document.getElementById('teacherLoginModal').style.display = 'flex';
+                }
+            }
+        }
+
+        function verifyTeacherLogin() {
+            const acc = document.getElementById('teacherAccount').value.trim();
+            const pwd = document.getElementById('teacherPassword').value.trim();
+
+            if (acc === 'walan52' && pwd === 'source88') {
+                isTeacherAuthenticated = true;
+                closeTeacherModal();
+                showTeacherSection();
+            } else {
+                alert('帳號或密碼錯誤！');
+            }
+        }
+
+        function showTeacherSection() {
+            document.getElementById('studentSection').classList.remove('active');
+            document.getElementById('teacherSection').classList.add('active');
+            document.getElementById('btnStudent').classList.remove('active');
+            document.getElementById('btnTeacher').classList.add('active');
+
+            if (window.initTeacherView) {
+                window.initTeacherView();
+            }
+        }
+
+        function closeTeacherModal() {
+            document.getElementById('teacherLoginModal').style.display = 'none';
+            document.getElementById('teacherAccount').value = '';
+            document.getElementById('teacherPassword').value = '';
+        }
+
+        function teacherLogout() {
+            isTeacherAuthenticated = false;
+            switchRole('student');
+            alert('已成功登出教師後台');
+        }
+
+        function openModal(imgSrc) {
+            document.getElementById('modalImage').src = imgSrc;
+            document.getElementById('imageModal').style.display = 'flex';
+        }
+
+        function closeModal() {
+            document.getElementById('imageModal').style.display = 'none';
+        }
+    </script>
+</body>
+</html>
